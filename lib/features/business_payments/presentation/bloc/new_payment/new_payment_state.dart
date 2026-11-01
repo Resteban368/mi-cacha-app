@@ -20,6 +20,9 @@ final class NewPaymentState extends Equatable {
     this.reservationSearchStatus = EntitySearchStatus.idle,
     this.reservationResults = const [],
     this.selectedReservation,
+    this.couponsStatus = EntitySearchStatus.idle,
+    this.earnedCoupons = const [],
+    this.couponRefreshStatus = EntitySearchStatus.idle,
   });
 
   final NewPaymentStatus status;
@@ -46,7 +49,19 @@ final class NewPaymentState extends Equatable {
   final List<Reservation> reservationResults;
   final Reservation? selectedReservation;
 
+  final EntitySearchStatus couponsStatus;
+
+  /// Bonos del cliente listos para redimir.
+  final List<CustomerCoupon> earnedCoupons;
+
+  /// Actualización del saldo tras redimir; mientras carga no se puede cobrar,
+  /// porque el monto en pantalla todavía no descuenta el cupón.
+  final EntitySearchStatus couponRefreshStatus;
+
   bool get isSubmitting => status == NewPaymentStatus.submitting;
+
+  bool get isRefreshingAfterCoupon =>
+      couponRefreshStatus == EntitySearchStatus.loading;
 
   NewPaymentState copyWith({
     NewPaymentStatus? status,
@@ -63,6 +78,9 @@ final class NewPaymentState extends Equatable {
     EntitySearchStatus? reservationSearchStatus,
     List<Reservation>? reservationResults,
     Reservation? Function()? selectedReservation,
+    EntitySearchStatus? couponsStatus,
+    List<CustomerCoupon>? earnedCoupons,
+    EntitySearchStatus? couponRefreshStatus,
   }) {
     return NewPaymentState(
       status: status ?? this.status,
@@ -86,6 +104,9 @@ final class NewPaymentState extends Equatable {
       selectedReservation: selectedReservation != null
           ? selectedReservation()
           : this.selectedReservation,
+      couponsStatus: couponsStatus ?? this.couponsStatus,
+      earnedCoupons: earnedCoupons ?? this.earnedCoupons,
+      couponRefreshStatus: couponRefreshStatus ?? this.couponRefreshStatus,
     );
   }
 
@@ -105,5 +126,8 @@ final class NewPaymentState extends Equatable {
     reservationSearchStatus,
     reservationResults,
     selectedReservation,
+    couponsStatus,
+    earnedCoupons,
+    couponRefreshStatus,
   ];
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -9,6 +11,9 @@ import 'package:mi_cancha/core/utils/clock.dart';
 import 'package:mi_cancha/features/business_payments/domain/entities/new_payment.dart';
 import 'package:mi_cancha/features/business_payments/domain/entities/payment.dart';
 import 'package:mi_cancha/features/business_payments/presentation/bloc/new_payment/new_payment_bloc.dart';
+import 'package:mi_cancha/core/di/injection_container.dart';
+import 'package:mi_cancha/features/business_coupons/domain/entities/coupon.dart';
+import 'package:mi_cancha/features/business_coupons/domain/usecases/coupon_usecases.dart';
 import 'package:mi_cancha/features/business_payments/presentation/bloc/payments/payments_bloc.dart';
 import 'package:mi_cancha/features/business_payments/presentation/pages/new_payment_page.dart';
 import 'package:mi_cancha/features/business_payments/presentation/pages/payments_page.dart';
@@ -22,6 +27,10 @@ import '../payment_fixtures.dart';
 
 class _MockPaymentsBloc extends MockBloc<PaymentsEvent, PaymentsState>
     implements PaymentsBloc {}
+
+class _MockGetCustomerCoupons extends Mock implements GetCustomerCoupons {}
+
+class _MockRedeemCoupon extends Mock implements RedeemCoupon {}
 
 class _MockNewPaymentBloc extends MockBloc<NewPaymentEvent, NewPaymentState>
     implements NewPaymentBloc {}
@@ -401,6 +410,200 @@ void main() {
           ),
         ),
       ).called(1);
+    });
+
+    group('cupón', () {
+      const customer = Customer(
+        id: 'cust-1',
+        name: 'Valderrama',
+        phone: '+57 320 922 0378',
+        documentId: '1',
+      );
+      const earned = CustomerCoupon(
+        coupon: Coupon(
+          id: 'c1',
+          name: 'Fidelidad',
+          requiredReservations: 10,
+          rewardType: CouponRewardType.percent,
+          percent: 50,
+          rewardDescription: '50% de descuento',
+          redeemedCount: 0,
+          state: CouponState.active,
+          isActive: true,
+        ),
+        cardId: 'card-1',
+        status: CouponCardStatus.earned,
+        completed: 10,
+        required: 10,
+        stamps: [],
+      );
+
+      Reservation reservation({int paid = 20000}) => Reservation(
+        id: 'r1',
+        courtName: 'Cancha 1',
+        sport: Sport.futbol,
+        start: DateTime(2026, 10, 24, 16),
+        end: DateTime(2026, 10, 24, 17),
+        customerName: 'Valderrama',
+        phone: '+57 320 922 0378',
+        totalPrice: 70000,
+        amountPaid: paid,
+        status: ReservationStatus.confirmed,
+        customer: customer,
+      );
+
+      testWidgets('sin bonos no muestra la tarjeta', (tester) async {
+        await pump(tester, state: const NewPaymentState());
+        expect(find.byKey(const Key('new-payment-use-coupon')), findsNothing);
+        expect(find.text('Tiene 1 cupón disponible'), findsNothing);
+      });
+
+      testWidgets('con cliente sin reserva pide elegir una', (tester) async {
+        await pump(
+          tester,
+          state: const NewPaymentState(
+            selectedCustomer: customer,
+            earnedCoupons: [earned],
+            couponsStatus: EntitySearchStatus.ready,
+          ),
+        );
+        expect(find.text('Tiene 1 cupón disponible'), findsOneWidget);
+        expect(
+          find.text('Elige una reserva para aplicar el cupón.'),
+          findsOneWidget,
+        );
+        expect(find.byKey(const Key('new-payment-use-coupon')), findsNothing);
+      });
+
+      testWidgets('redimir avisa al bloc que traiga el saldo nuevo', (
+        tester,
+      ) async {
+        final getCoupons = _MockGetCustomerCoupons();
+        final redeem = _MockRedeemCoupon();
+        registerFallbackValue((
+          reservationId: 'r1',
+          cardId: 'card-1',
+          courts: null as int?,
+        ));
+        when(() => getCoupons(any())).thenAnswer((_) async => const [earned]);
+        when(() => redeem(any())).thenAnswer(
+          (_) async => (amount: 25000, courts: null, balance: 25000),
+        );
+        sl
+          ..registerSingleton<GetCustomerCoupons>(getCoupons)
+          ..registerSingleton<RedeemCoupon>(redeem);
+        addTearDown(() async {
+          await sl.unregister<GetCustomerCoupons>();
+          await sl.unregister<RedeemCoupon>();
+        });
+        final r = reservation();
+        await pump(
+          tester,
+          state: NewPaymentState(
+            selectedCustomer: customer,
+            selectedReservation: r,
+            earnedCoupons: const [earned],
+            couponsStatus: EntitySearchStatus.ready,
+          ),
+          reservation: r,
+        );
+
+        await tester.ensureVisible(
+          find.byKey(const Key('new-payment-use-coupon')),
+        );
+        await tester.tap(find.byKey(const Key('new-payment-use-coupon')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('redeem-confirm')));
+        await tester.pumpAndSettle();
+
+        verify(() => bloc.add(const NewPaymentCouponApplied('r1'))).called(1);
+        expect(find.textContaining('Cupón redimido'), findsOneWidget);
+      });
+
+      testWidgets('con el saldo nuevo actualiza el monto', (tester) async {
+        final r = reservation();
+        whenListen(
+          bloc,
+          Stream.fromIterable([
+            NewPaymentState(
+              selectedReservation: r,
+              couponRefreshStatus: EntitySearchStatus.loading,
+            ),
+            NewPaymentState(
+              selectedReservation: reservation(paid: 45000),
+              couponRefreshStatus: EntitySearchStatus.ready,
+            ),
+          ]),
+          initialState: NewPaymentState(selectedReservation: r),
+        );
+        setSize(tester, const Size(390, 1400));
+        await tester.pumpWidget(
+          MaterialApp(
+            home: BlocProvider<NewPaymentBloc>.value(
+              value: bloc,
+              child: NewPaymentPage(initialReservation: r),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('25.000'), findsOneWidget);
+      });
+
+      testWidgets('si el cupón cubre todo vuelve atrás con resultado', (
+        tester,
+      ) async {
+        final r = reservation();
+        whenListen(
+          bloc,
+          Stream.fromIterable([
+            NewPaymentState(
+              selectedReservation: reservation(paid: 70000),
+              couponRefreshStatus: EntitySearchStatus.ready,
+            ),
+          ]),
+          initialState: NewPaymentState(selectedReservation: r),
+        );
+        setSize(tester, const Size(390, 1400));
+        bool? result;
+        router = GoRouter(
+          initialLocation: '/inicio',
+          routes: [
+            GoRoute(
+              path: '/inicio',
+              builder: (context, _) => const Text('inicio'),
+            ),
+            GoRoute(
+              path: '/pago',
+              builder: (_, _) => BlocProvider<NewPaymentBloc>.value(
+                value: bloc,
+                child: NewPaymentPage(initialReservation: r),
+              ),
+            ),
+          ],
+        );
+        await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+        await tester.pumpAndSettle();
+        final pending = router.push<bool>('/pago');
+        unawaited(pending.then((value) => result = value));
+        await tester.pumpAndSettle();
+        expect(result, isTrue);
+      });
+
+      testWidgets('si los bonos fallan ofrece reintentar', (tester) async {
+        await pump(
+          tester,
+          state: const NewPaymentState(
+            selectedCustomer: customer,
+            couponsStatus: EntitySearchStatus.failure,
+          ),
+        );
+        final retry = find.byKey(const Key('new-payment-coupons-retry'));
+        await tester.ensureVisible(retry);
+        await tester.tap(retry);
+        verify(
+          () => bloc.add(const NewPaymentCouponsRequested('cust-1')),
+        ).called(1);
+      });
     });
 
     testWidgets('al registrarse vuelve atrás con resultado', (tester) async {

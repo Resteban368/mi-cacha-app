@@ -6,6 +6,8 @@ import '../../../../business_clients/domain/entities/client_filter.dart';
 import '../../../../business_clients/domain/entities/client_profile.dart';
 import '../../../../business_clients/domain/entities/customer_query.dart';
 import '../../../../business_clients/domain/usecases/get_business_customers.dart';
+import '../../../../business_coupons/domain/entities/coupon.dart';
+import '../../../../business_coupons/domain/usecases/coupon_usecases.dart';
 import '../../../../business_reservations/domain/entities/customer.dart';
 import '../../../../business_reservations/domain/entities/reservation.dart';
 import '../../../../business_reservations/domain/entities/reservation_query.dart';
@@ -22,10 +24,14 @@ class NewPaymentBloc extends Bloc<NewPaymentEvent, NewPaymentState> {
     required CreatePayment createPayment,
     required GetBusinessCustomers getBusinessCustomers,
     required ListReservations listReservations,
+    required GetCustomerCoupons getCustomerCoupons,
+    required GetReservation getReservation,
     this.searchDebounce = const Duration(milliseconds: 250),
   }) : _createPayment = createPayment,
        _getCustomers = getBusinessCustomers,
        _listReservations = listReservations,
+       _getCustomerCoupons = getCustomerCoupons,
+       _getReservation = getReservation,
        super(const NewPaymentState()) {
     on<NewPaymentStarted>(_onStarted, transformer: restartable());
     on<NewPaymentTargetModeChanged>(_onTargetModeChanged);
@@ -44,6 +50,12 @@ class NewPaymentBloc extends Bloc<NewPaymentEvent, NewPaymentState> {
       transformer: restartable(),
     );
     on<NewPaymentReservationSelected>(_onReservationSelected);
+    // restartable: al cambiar de cliente se descartan los bonos del anterior.
+    on<NewPaymentCouponsRequested>(
+      _onCouponsRequested,
+      transformer: restartable(),
+    );
+    on<NewPaymentCouponApplied>(_onCouponApplied);
     // droppable: evita registrar dos veces el mismo pago.
     on<NewPaymentSubmitted>(_onSubmitted, transformer: droppable());
   }
@@ -51,6 +63,8 @@ class NewPaymentBloc extends Bloc<NewPaymentEvent, NewPaymentState> {
   final CreatePayment _createPayment;
   final GetBusinessCustomers _getCustomers;
   final ListReservations _listReservations;
+  final GetCustomerCoupons _getCustomerCoupons;
+  final GetReservation _getReservation;
 
   /// Páginas que se recorren como máximo buscando reservas con saldo.
   static const _maxPendingPages = 5;
@@ -153,6 +167,14 @@ class NewPaymentBloc extends Bloc<NewPaymentEvent, NewPaymentState> {
   ) {
     if (event.mode == state.targetMode) return;
     emit(state.copyWith(targetMode: event.mode));
+    add(
+      NewPaymentCouponsRequested(switch (event.mode) {
+        PaymentTargetMode.customer => state.selectedCustomer?.id,
+        PaymentTargetMode.reservation =>
+          state.selectedReservation?.customer?.id,
+        PaymentTargetMode.newCustomer => null,
+      }),
+    );
   }
 
   Future<void> _onCustomerSearchChanged(
@@ -223,6 +245,7 @@ class NewPaymentBloc extends Bloc<NewPaymentEvent, NewPaymentState> {
     Emitter<NewPaymentState> emit,
   ) async {
     final customer = event.customer;
+    add(NewPaymentCouponsRequested(customer?.id));
     if (customer == null) {
       emit(
         state.copyWith(
@@ -294,6 +317,10 @@ class NewPaymentBloc extends Bloc<NewPaymentEvent, NewPaymentState> {
     final reservation = event.reservation;
     if (reservation == null) {
       emit(state.copyWith(selectedReservation: () => null));
+      // En modo cliente el cliente sigue elegido y conserva sus bonos.
+      if (state.targetMode == PaymentTargetMode.reservation) {
+        add(const NewPaymentCouponsRequested(null));
+      }
       return;
     }
 
@@ -303,6 +330,88 @@ class NewPaymentBloc extends Bloc<NewPaymentEvent, NewPaymentState> {
         selectedCustomer: () => reservation.customer,
       ),
     );
+    add(NewPaymentCouponsRequested(reservation.customer?.id));
+  }
+
+  Future<void> _onCouponsRequested(
+    NewPaymentCouponsRequested event,
+    Emitter<NewPaymentState> emit,
+  ) async {
+    final customerId = event.customerId;
+    if (customerId == null) {
+      emit(
+        state.copyWith(
+          couponsStatus: EntitySearchStatus.idle,
+          earnedCoupons: const [],
+        ),
+      );
+      return;
+    }
+    emit(
+      state.copyWith(
+        couponsStatus: EntitySearchStatus.loading,
+        earnedCoupons: const [],
+      ),
+    );
+    try {
+      final coupons = await _getCustomerCoupons(customerId);
+      if (emit.isDone) return;
+      emit(
+        state.copyWith(
+          couponsStatus: EntitySearchStatus.ready,
+          earnedCoupons: [
+            for (final c in coupons)
+              if (c.status == CouponCardStatus.earned && c.cardId != null) c,
+          ],
+        ),
+      );
+    } catch (_) {
+      if (emit.isDone) return;
+      emit(state.copyWith(couponsStatus: EntitySearchStatus.failure));
+    }
+  }
+
+  /// Quita de la lista una reserva ya saldada y actualiza las demás.
+  static List<Reservation> _withUpdated(
+    List<Reservation> list,
+    Reservation updated,
+  ) => [
+    for (final r in list)
+      if (r.id != updated.id) r else if (!updated.isFullyPaid) updated,
+  ];
+
+  Future<void> _onCouponApplied(
+    NewPaymentCouponApplied event,
+    Emitter<NewPaymentState> emit,
+  ) async {
+    emit(state.copyWith(couponRefreshStatus: EntitySearchStatus.loading));
+    final customerId = state.selectedCustomer?.id;
+    if (customerId != null) add(NewPaymentCouponsRequested(customerId));
+    try {
+      final updated = await _getReservation(event.reservationId);
+      emit(
+        state.copyWith(
+          couponRefreshStatus: EntitySearchStatus.ready,
+          customerReservations: _withUpdated(
+            state.customerReservations,
+            updated,
+          ),
+          reservationResults: _withUpdated(state.reservationResults, updated),
+          selectedReservation: state.selectedReservation?.id == updated.id
+              ? () => updated
+              : null,
+        ),
+      );
+    } catch (_) {
+      // Sin el saldo nuevo no se puede cobrar sobre esa reserva: el monto
+      // viejo cobraría de más lo que el cupón ya descontó.
+      emit(
+        state.copyWith(
+          couponRefreshStatus: EntitySearchStatus.failure,
+          selectedReservation: () => null,
+        ),
+      );
+    }
   }
 
   Future<void> _onSubmitted(

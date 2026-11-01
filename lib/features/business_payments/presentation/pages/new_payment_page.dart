@@ -3,16 +3,19 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/session/write_access.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utils/cop_input_formatter.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/app_text_field.dart';
 import '../../../../core/widgets/app_top_bar.dart';
+import '../../../business_coupons/presentation/widgets/redeem_coupon_dialog.dart';
 import '../../../business_reservations/domain/entities/reservation.dart';
 import '../../domain/entities/new_payment.dart';
 import '../../domain/entities/payment.dart';
 import '../bloc/new_payment/new_payment_bloc.dart';
+import '../widgets/new_payment_coupon_card.dart';
 import '../widgets/new_payment_target_selector.dart';
 import '../widgets/payment_styles.dart';
 
@@ -123,8 +126,55 @@ class _NewPaymentPageState extends State<NewPaymentPage> {
     }
   }
 
+  /// Redime un bono sobre la reserva elegida; el saldo nuevo llega por el
+  /// listener de [NewPaymentState.couponRefreshStatus].
+  Future<void> _useCoupon(Reservation reservation) async {
+    if (!ensureCanWrite(context)) return;
+    final bloc = context.read<NewPaymentBloc>();
+    final result = await showRedeemCouponDialog(
+      context,
+      reservationId: reservation.id,
+      customerId: reservation.customer!.id,
+      courts: reservation.group?.courts.length ?? 1,
+    );
+    if (result == null || !mounted) return;
+    bloc.add(NewPaymentCouponApplied(reservation.id));
+    _showMessage(
+      'Cupón redimido: ${AppFormatters.cop(result.amount)} de descuento.',
+    );
+  }
+
+  void _showMessage(String text) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  void _onCouponRefreshed(NewPaymentState state) {
+    switch (state.couponRefreshStatus) {
+      case EntitySearchStatus.ready:
+        final reservation = state.selectedReservation;
+        if (reservation == null) return;
+        // El cupón cubrió todo: no queda nada que cobrar.
+        if (reservation.isFullyPaid) {
+          context.pop(true);
+          return;
+        }
+        _onFillReservationBalance(reservation);
+      case EntitySearchStatus.failure:
+        _amount.clear();
+        _showMessage(
+          'El cupón quedó redimido, pero no pudimos actualizar el saldo. '
+          'Vuelve a elegir la reserva.',
+        );
+      case EntitySearchStatus.idle || EntitySearchStatus.loading:
+        break;
+    }
+  }
+
   void _submit() {
     final state = context.read<NewPaymentBloc>().state;
+    if (state.isRefreshingAfterCoupon) return;
     if (_customer.text.trim().isEmpty) {
       if (state.selectedCustomer != null) {
         _customer.text = state.selectedCustomer!.name;
@@ -159,27 +209,36 @@ class _NewPaymentPageState extends State<NewPaymentPage> {
 
   @override
   Widget build(BuildContext context) {
-    return BlocListener<NewPaymentBloc, NewPaymentState>(
-      listenWhen: (prev, curr) => prev.status != curr.status,
-      listener: (context, state) {
-        switch (state.status) {
-          case NewPaymentStatus.success:
-            context.pop(true);
-          case NewPaymentStatus.failure:
-            ScaffoldMessenger.of(context)
-              ..hideCurrentSnackBar()
-              ..showSnackBar(
-                SnackBar(
-                  content: Text(
-                    'No pudimos registrar el pago. Intenta de nuevo.',
-                  ),
-                  backgroundColor: AppColors.statusDue,
-                ),
-              );
-          case NewPaymentStatus.initial || NewPaymentStatus.submitting:
-            break;
-        }
-      },
+    return MultiBlocListener(
+      listeners: [
+        BlocListener<NewPaymentBloc, NewPaymentState>(
+          listenWhen: (prev, curr) =>
+              prev.couponRefreshStatus != curr.couponRefreshStatus,
+          listener: (_, state) => _onCouponRefreshed(state),
+        ),
+        BlocListener<NewPaymentBloc, NewPaymentState>(
+          listenWhen: (prev, curr) => prev.status != curr.status,
+          listener: (context, state) {
+            switch (state.status) {
+              case NewPaymentStatus.success:
+                context.pop(true);
+              case NewPaymentStatus.failure:
+                ScaffoldMessenger.of(context)
+                  ..hideCurrentSnackBar()
+                  ..showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        'No pudimos registrar el pago. Intenta de nuevo.',
+                      ),
+                      backgroundColor: AppColors.statusDue,
+                    ),
+                  );
+              case NewPaymentStatus.initial || NewPaymentStatus.submitting:
+                break;
+            }
+          },
+        ),
+      ],
       child: BlocBuilder<NewPaymentBloc, NewPaymentState>(
         builder: (context, state) {
           return LayoutBuilder(
@@ -337,6 +396,21 @@ class _NewPaymentPageState extends State<NewPaymentPage> {
           onFillReservationBalance: _onFillReservationBalance,
         ),
       ),
+      if (state.couponsStatus == EntitySearchStatus.failure ||
+          state.earnedCoupons.isNotEmpty) ...[
+        const SizedBox(height: 12),
+        _SectionCard(
+          title: 'Cupón',
+          subtitle: 'Baja el saldo antes de cobrar',
+          child: NewPaymentCouponCard(
+            state: state,
+            onUse: _useCoupon,
+            onRetry: () => bloc.add(
+              NewPaymentCouponsRequested(state.selectedCustomer?.id),
+            ),
+          ),
+        ),
+      ],
       const SizedBox(height: 12),
       _SectionCard(
         title: 'Concepto y Monto',
@@ -378,11 +452,16 @@ class _NewPaymentPageState extends State<NewPaymentPage> {
                   ),
                 ),
                 if (hasReservation && resBalance > 0)
-                  Text(
-                    'Sugerido por reserva',
-                    style: AppTypography.labelSm.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.emerald600,
+                  Flexible(
+                    child: Text(
+                      'Sugerido por reserva',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.end,
+                      style: AppTypography.labelSm.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.emerald600,
+                      ),
                     ),
                   ),
               ],
@@ -1358,9 +1437,13 @@ class _SubmitButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocBuilder<NewPaymentBloc, NewPaymentState>(
-      buildWhen: (p, c) => p.isSubmitting != c.isSubmitting,
+      buildWhen: (p, c) =>
+          p.isSubmitting != c.isSubmitting ||
+          p.isRefreshingAfterCoupon != c.isRefreshingAfterCoupon,
       builder: (context, state) => FilledButton(
-        onPressed: state.isSubmitting ? null : onSubmit,
+        onPressed: state.isSubmitting || state.isRefreshingAfterCoupon
+            ? null
+            : onSubmit,
         style: FilledButton.styleFrom(
           backgroundColor: AppColors.brandTeal,
           disabledBackgroundColor: AppColors.brandTeal,

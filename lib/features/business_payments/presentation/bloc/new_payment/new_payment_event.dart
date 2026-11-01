@@ -63,6 +63,26 @@ final class NewPaymentReservationSelected extends NewPaymentEvent {
   List<Object?> get props => [reservation];
 }
 
+/// Carga los bonos por redimir del cliente; `null` los limpia.
+final class NewPaymentCouponsRequested extends NewPaymentEvent {
+  const NewPaymentCouponsRequested(this.customerId);
+
+  final String? customerId;
+
+  @override
+  List<Object?> get props => [customerId];
+}
+
+/// Se redimió un cupón sobre la reserva: hay que traer su saldo al día.
+final class NewPaymentCouponApplied extends NewPaymentEvent {
+  const NewPaymentCouponApplied(this.reservationId);
+
+  final String reservationId;
+
+  @override
+  List<Object?> get props => [reservationId];
+}
+
 final class NewPaymentSubmitted extends NewPaymentEvent {
   const NewPaymentSubmitted(this.payment);
 

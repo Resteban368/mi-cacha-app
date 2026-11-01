@@ -388,6 +388,8 @@ void _initBusinessPayments() {
         createPayment: sl(),
         getBusinessCustomers: sl(),
         listReservations: sl(),
+        getCustomerCoupons: sl(),
+        getReservation: sl(),
       ),
     );
 }

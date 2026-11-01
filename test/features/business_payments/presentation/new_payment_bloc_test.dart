@@ -7,6 +7,8 @@ import 'package:mi_cancha/features/business_clients/domain/entities/customer_ove
 import 'package:mi_cancha/features/business_clients/domain/entities/customer_query.dart';
 import 'package:mi_cancha/features/business_clients/domain/entities/customers_page_result.dart';
 import 'package:mi_cancha/features/business_clients/domain/usecases/get_business_customers.dart';
+import 'package:mi_cancha/features/business_coupons/domain/entities/coupon.dart';
+import 'package:mi_cancha/features/business_coupons/domain/usecases/coupon_usecases.dart';
 import 'package:mi_cancha/features/business_payments/domain/entities/new_payment.dart';
 import 'package:mi_cancha/features/business_payments/domain/entities/payment.dart';
 import 'package:mi_cancha/features/business_payments/domain/usecases/create_payment.dart';
@@ -19,6 +21,10 @@ import 'package:mocktail/mocktail.dart';
 
 class _MockCreatePayment extends Mock implements CreatePayment {}
 
+class _MockGetCustomerCoupons extends Mock implements GetCustomerCoupons {}
+
+class _MockGetReservation extends Mock implements GetReservation {}
+
 class _MockGetCustomers extends Mock implements GetBusinessCustomers {}
 
 class _MockListReservations extends Mock implements ListReservations {}
@@ -27,6 +33,8 @@ void main() {
   late _MockCreatePayment createPayment;
   late _MockGetCustomers getCustomers;
   late _MockListReservations listReservations;
+  late _MockGetCustomerCoupons getCustomerCoupons;
+  late _MockGetReservation getReservation;
 
   const sampleCustomer = Customer(
     id: 'cust-1',
@@ -100,12 +108,17 @@ void main() {
     createPayment = _MockCreatePayment();
     getCustomers = _MockGetCustomers();
     listReservations = _MockListReservations();
+    getCustomerCoupons = _MockGetCustomerCoupons();
+    getReservation = _MockGetReservation();
+    when(() => getCustomerCoupons(any())).thenAnswer((_) async => const []);
   });
 
   NewPaymentBloc buildBloc() => NewPaymentBloc(
     createPayment: createPayment,
     getBusinessCustomers: getCustomers,
     listReservations: listReservations,
+    getCustomerCoupons: getCustomerCoupons,
+    getReservation: getReservation,
     searchDebounce: Duration.zero,
   );
 
@@ -196,30 +209,171 @@ void main() {
       },
       build: buildBloc,
       act: (b) => b.add(const NewPaymentCustomerSelected(sampleCustomer)),
-      expect: () => [
-        const NewPaymentState(
-          selectedCustomer: sampleCustomer,
-          customerReservationsStatus: EntitySearchStatus.loading,
-        ),
-        NewPaymentState(
-          selectedCustomer: sampleCustomer,
-          customerReservations: [sampleReservation],
-          customerReservationsStatus: EntitySearchStatus.ready,
-        ),
-      ],
+      verify: (b) {
+        expect(b.state.selectedCustomer, sampleCustomer);
+        expect(b.state.customerReservations, [sampleReservation]);
+        expect(b.state.customerReservationsStatus, EntitySearchStatus.ready);
+      },
     );
 
     blocTest<NewPaymentBloc, NewPaymentState>(
       'NewPaymentReservationSelected links reservation and customer',
       build: buildBloc,
       act: (b) => b.add(NewPaymentReservationSelected(sampleReservation)),
-      expect: () => [
-        NewPaymentState(
-          selectedReservation: sampleReservation,
-          selectedCustomer: sampleCustomer,
-        ),
-      ],
+      verify: (b) {
+        expect(b.state.selectedReservation, sampleReservation);
+        expect(b.state.selectedCustomer, sampleCustomer);
+      },
     );
+
+    group('cupones', () {
+      const coupon = Coupon(
+        id: 'c1',
+        name: 'Fidelidad',
+        requiredReservations: 10,
+        rewardType: CouponRewardType.freeCourt,
+        rewardDescription: 'Cancha gratis',
+        redeemedCount: 0,
+        state: CouponState.active,
+        isActive: true,
+      );
+      const earned = CustomerCoupon(
+        coupon: coupon,
+        cardId: 'card-1',
+        status: CouponCardStatus.earned,
+        completed: 10,
+        required: 10,
+        stamps: [],
+      );
+      const inProgress = CustomerCoupon(
+        coupon: coupon,
+        cardId: 'card-2',
+        status: CouponCardStatus.inProgress,
+        completed: 3,
+        required: 10,
+        stamps: [],
+      );
+
+      Reservation withPaid(int paid) => Reservation(
+        id: 'res-1',
+        courtName: 'Cancha Sintética 1',
+        sport: Sport.futbol,
+        start: DateTime(2026, 10, 15, 18),
+        end: DateTime(2026, 10, 15, 19),
+        customerName: 'Carlos Ruiz',
+        phone: '3001234567',
+        totalPrice: 80000,
+        amountPaid: paid,
+        status: ReservationStatus.confirmed,
+        customer: sampleCustomer,
+      );
+
+      void stubReservations() => when(() => listReservations(any())).thenAnswer(
+        (_) async =>
+            const ReservationPage(items: [], total: 0, page: 1, pageSize: 20),
+      );
+
+      blocTest<NewPaymentBloc, NewPaymentState>(
+        'al elegir cliente trae solo los bonos ganados',
+        setUp: () {
+          stubReservations();
+          when(
+            () => getCustomerCoupons('cust-1'),
+          ).thenAnswer((_) async => const [earned, inProgress]);
+        },
+        build: buildBloc,
+        act: (b) => b.add(const NewPaymentCustomerSelected(sampleCustomer)),
+        verify: (b) {
+          expect(b.state.earnedCoupons, [earned]);
+          expect(b.state.couponsStatus, EntitySearchStatus.ready);
+        },
+      );
+
+      blocTest<NewPaymentBloc, NewPaymentState>(
+        'al quitar el cliente se limpian sus bonos',
+        setUp: () {
+          stubReservations();
+          when(
+            () => getCustomerCoupons('cust-1'),
+          ).thenAnswer((_) async => const [earned]);
+        },
+        build: buildBloc,
+        act: (b) async {
+          b.add(const NewPaymentCustomerSelected(sampleCustomer));
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+          b.add(const NewPaymentCustomerSelected(null));
+        },
+        wait: const Duration(milliseconds: 10),
+        verify: (b) {
+          expect(b.state.earnedCoupons, isEmpty);
+          expect(b.state.couponsStatus, EntitySearchStatus.idle);
+        },
+      );
+
+      blocTest<NewPaymentBloc, NewPaymentState>(
+        'si fallan los bonos lo marca y permite cobrar igual',
+        setUp: () {
+          stubReservations();
+          when(() => getCustomerCoupons('cust-1')).thenThrow(Exception('red'));
+        },
+        build: buildBloc,
+        act: (b) => b.add(const NewPaymentCustomerSelected(sampleCustomer)),
+        verify: (b) {
+          expect(b.state.couponsStatus, EntitySearchStatus.failure);
+          expect(b.state.isSubmitting, isFalse);
+        },
+      );
+
+      blocTest<NewPaymentBloc, NewPaymentState>(
+        'tras redimir actualiza la reserva y sus listas',
+        setUp: () => when(
+          () => getReservation('res-1'),
+        ).thenAnswer((_) async => withPaid(50000)),
+        build: buildBloc,
+        seed: () => NewPaymentState(
+          selectedCustomer: sampleCustomer,
+          selectedReservation: sampleReservation,
+          customerReservations: [sampleReservation],
+        ),
+        act: (b) => b.add(const NewPaymentCouponApplied('res-1')),
+        verify: (b) {
+          expect(b.state.couponRefreshStatus, EntitySearchStatus.ready);
+          expect(b.state.selectedReservation?.amountPaid, 50000);
+          expect(b.state.customerReservations.single.amountPaid, 50000);
+          verify(() => getCustomerCoupons('cust-1')).called(1);
+        },
+      );
+
+      blocTest<NewPaymentBloc, NewPaymentState>(
+        'tras redimir quita de la lista la reserva ya saldada',
+        setUp: () => when(
+          () => getReservation('res-1'),
+        ).thenAnswer((_) async => withPaid(80000)),
+        build: buildBloc,
+        seed: () => NewPaymentState(
+          selectedReservation: sampleReservation,
+          reservationResults: [sampleReservation],
+        ),
+        act: (b) => b.add(const NewPaymentCouponApplied('res-1')),
+        verify: (b) {
+          expect(b.state.reservationResults, isEmpty);
+          expect(b.state.selectedReservation?.isFullyPaid, isTrue);
+        },
+      );
+
+      blocTest<NewPaymentBloc, NewPaymentState>(
+        'si no llega el saldo nuevo suelta la reserva para no cobrar de más',
+        setUp: () =>
+            when(() => getReservation('res-1')).thenThrow(Exception('red')),
+        build: buildBloc,
+        seed: () => NewPaymentState(selectedReservation: sampleReservation),
+        act: (b) => b.add(const NewPaymentCouponApplied('res-1')),
+        verify: (b) {
+          expect(b.state.couponRefreshStatus, EntitySearchStatus.failure);
+          expect(b.state.selectedReservation, isNull);
+        },
+      );
+    });
 
     blocTest<NewPaymentBloc, NewPaymentState>(
       'NewPaymentSubmitted emits success on successful createPayment',
@@ -290,14 +444,8 @@ void main() {
         build: buildBloc,
         act: (bloc) =>
             bloc.add(const NewPaymentCustomerSelected(sampleCustomer)),
-        skip: 1,
-        expect: () => [
-          isA<NewPaymentState>().having(
-            (s) => s.customerReservations.map((r) => r.id),
-            'reservas',
-            ['debe'],
-          ),
-        ],
+        verify: (b) =>
+            expect(b.state.customerReservations.map((r) => r.id), ['debe']),
       );
 
       blocTest<NewPaymentBloc, NewPaymentState>(
