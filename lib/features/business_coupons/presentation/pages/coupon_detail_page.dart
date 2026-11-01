@@ -103,72 +103,67 @@ class _BodyState extends State<_Body> {
         c.required > 1 &&
         c.completed >= c.required - 1).toList();
 
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 860),
-        child: ListView(
-          padding: EdgeInsets.fromLTRB(16, 16, 16, bottomInset + 32),
-          children: [
-            _HeroSummary(coupon: widget.coupon, state: widget.state),
-            const SizedBox(height: 16),
-            if (widget.state.status == CouponCardStatus.inProgress && hotLeads.isNotEmpty) ...[
-              _HotLeadsSection(coupon: widget.coupon, hotLeads: hotLeads),
-              const SizedBox(height: 16),
-            ],
-            _ControlsBar(
-              status: widget.state.status,
-              onStatusSelected: (status) {
-                _searchController.clear();
-                setState(() => _searchQuery = '');
-                cubit.selectStatus(status);
-              },
-              searchController: _searchController,
-              onSearchChanged: (val) => setState(() => _searchQuery = val),
-            ),
-            const SizedBox(height: 14),
-            if (widget.state.cardsFailed)
-              Center(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 24),
-                  child: TextButton.icon(
-                    onPressed: cubit.retryCards,
-                    icon: const Icon(Icons.refresh_rounded),
-                    label: const Text('No pudimos cargar. Reintentar'),
-                  ),
-                ),
-              )
-            else if (widget.state.cards.isEmpty && widget.state.cardsLoading)
-              const Padding(
-                padding: EdgeInsets.all(40),
-                child: Center(child: CircularProgressIndicator()),
-              )
-            else if (visibleCards.isEmpty)
-              _EmptyCardsState(
-                status: widget.state.status,
-                hasSearchQuery: _searchQuery.isNotEmpty,
-              )
-            else ...[
-              for (final card in visibleCards) ...[
-                _CardTile(
-                  card: card,
-                  coupon: widget.coupon,
-                ),
-                const SizedBox(height: 10),
-              ],
-              if (widget.state.hasMore && _searchQuery.isEmpty)
-                Center(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: TextButton(
-                      onPressed: widget.state.cardsLoading ? null : cubit.loadMore,
-                      child: Text(widget.state.cardsLoading ? 'Cargando…' : 'Ver más jugadores'),
-                    ),
-                  ),
-                ),
-            ],
-          ],
+    return ListView(
+      padding: EdgeInsets.fromLTRB(16, 16, 16, bottomInset + 32),
+      children: [
+        _HeroSummary(coupon: widget.coupon, state: widget.state),
+        const SizedBox(height: 16),
+        if (widget.state.status == CouponCardStatus.inProgress && hotLeads.isNotEmpty) ...[
+          _HotLeadsSection(coupon: widget.coupon, hotLeads: hotLeads),
+          const SizedBox(height: 16),
+        ],
+        _ControlsBar(
+          status: widget.state.status,
+          onStatusSelected: (status) {
+            _searchController.clear();
+            setState(() => _searchQuery = '');
+            cubit.selectStatus(status);
+          },
+          searchController: _searchController,
+          onSearchChanged: (val) => setState(() => _searchQuery = val),
         ),
-      ),
+        const SizedBox(height: 14),
+        if (widget.state.cardsFailed)
+          Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 24),
+              child: TextButton.icon(
+                onPressed: cubit.retryCards,
+                icon: const Icon(Icons.refresh_rounded),
+                label: const Text('No pudimos cargar. Reintentar'),
+              ),
+            ),
+          )
+        else if (widget.state.cards.isEmpty && widget.state.cardsLoading)
+          const Padding(
+            padding: EdgeInsets.all(40),
+            child: Center(child: CircularProgressIndicator()),
+          )
+        else if (visibleCards.isEmpty)
+          _EmptyCardsState(
+            status: widget.state.status,
+            hasSearchQuery: _searchQuery.isNotEmpty,
+          )
+        else ...[
+          for (final card in visibleCards) ...[
+            _CardTile(
+              card: card,
+              coupon: widget.coupon,
+            ),
+            const SizedBox(height: 10),
+          ],
+          if (widget.state.hasMore && _searchQuery.isEmpty)
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: TextButton(
+                  onPressed: widget.state.cardsLoading ? null : cubit.loadMore,
+                  child: Text(widget.state.cardsLoading ? 'Cargando…' : 'Ver más jugadores'),
+                ),
+              ),
+            ),
+        ],
+      ],
     );
   }
 }
@@ -200,9 +195,14 @@ class _HeroSummary extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (coupon.imageUrl case final url?) ...[
-            AspectRatio(
-              aspectRatio: 2.4,
-              child: AppNetworkImage(url),
+            // Sin tope, a todo el ancho la imagen empujaría el contenido fuera
+            // de la pantalla en monitores grandes.
+            LayoutBuilder(
+              builder: (context, constraints) => SizedBox(
+                width: double.infinity,
+                height: (constraints.maxWidth / 2.4).clamp(0.0, 260.0),
+                child: AppNetworkImage(url),
+              ),
             ),
           ],
           Padding(
