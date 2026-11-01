@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get_it/get_it.dart';
 import 'package:mi_cancha/core/media/image_upload.dart';
 import 'package:mi_cancha/core/network/api_exception.dart';
 import 'package:mi_cancha/features/business_coupons/data/datasources/coupons_api_data_source.dart';
@@ -12,8 +13,10 @@ import 'package:mi_cancha/features/business_coupons/domain/repositories/coupon_r
 import 'package:mi_cancha/features/business_coupons/domain/usecases/coupon_usecases.dart';
 import 'package:mi_cancha/features/business_coupons/presentation/bloc/coupon_detail_cubit.dart';
 import 'package:mi_cancha/features/business_coupons/presentation/bloc/coupons_cubit.dart';
+import 'package:mi_cancha/features/business_coupons/presentation/pages/coupon_detail_page.dart';
 import 'package:mi_cancha/features/business_coupons/presentation/pages/coupons_page.dart';
 import 'package:mi_cancha/features/business_coupons/presentation/widgets/coupon_labels.dart';
+import 'package:mi_cancha/features/business_coupons/presentation/widgets/coupon_redemptions_sheet.dart';
 import 'package:mi_cancha/features/business_coupons/presentation/widgets/redeem_coupon_dialog.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -543,6 +546,171 @@ void main() {
       await tester.tap(find.byKey(const Key('redeem-confirm')));
       await tester.pumpAndSettle();
       expect(result?.amount, 160000);
+    });
+  });
+
+  group('CouponDetailPage', () {
+    late _MockRepository repository;
+    late CouponDetailCubit cubit;
+
+    final inProgressCard = CouponCard(
+      id: 'card-lead',
+      customerName: 'Pepe Gómez',
+      customerPhone: '3208806651',
+      status: CouponCardStatus.inProgress,
+      completed: 9,
+      required: 10,
+      stamps: [
+        CouponStamp(
+          playedAt: DateTime(2026, 10, 26, 20, 0),
+          stampedAt: DateTime(2026, 10, 26, 22, 0),
+          courts: 1,
+          courtNames: const ['Cancha 1'],
+          amount: 60000,
+        ),
+      ],
+    );
+
+    setUp(() {
+      repository = _MockRepository();
+      when(() => repository.coupon('c-1')).thenAnswer((_) async => _coupon);
+      when(
+        () => repository.cards(
+          'c-1',
+          status: CouponCardStatus.inProgress,
+          page: 1,
+        ),
+      ).thenAnswer((_) async => (items: [inProgressCard], total: 1));
+      cubit = CouponDetailCubit(
+        getCoupon: GetCoupon(repository),
+        getCards: GetCouponCards(repository),
+      );
+    });
+
+    tearDown(() => cubit.close());
+
+    testWidgets('muestra cabecera de resumen, tracker de sellos y sección de próximos', (
+      tester,
+    ) async {
+      await cubit.load('c-1');
+      await cubit.selectStatus(CouponCardStatus.inProgress);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: BlocProvider.value(
+              value: cubit,
+              child: const CouponDetailPage(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Frecuente'), findsWidgets);
+      expect(find.text('Una hora gratis'), findsWidgets);
+      expect(find.text('Pepe Gómez'), findsWidgets);
+      expect(find.textContaining('¡Próximos a ganar!'), findsOneWidget);
+      expect(find.text('¡Falta 1!'), findsOneWidget);
+    });
+  });
+
+  group('showCouponRedemptionsSheet', () {
+    late _MockRepository repository;
+    final sl = GetIt.instance;
+
+    final redeemedCard = CouponCard(
+      id: 'card-red-1',
+      customerName: 'Carlos Pibe',
+      customerPhone: '3151234567',
+      status: CouponCardStatus.redeemed,
+      completed: 10,
+      required: 10,
+      earnedAt: DateTime(2026, 10, 20, 18, 0),
+      redeemedAt: DateTime(2026, 10, 22, 20, 30),
+      redeemedAmount: 50000,
+      stamps: [
+        CouponStamp(
+          playedAt: DateTime(2026, 10, 20, 18, 0),
+          stampedAt: DateTime(2026, 10, 20, 18, 0),
+          courts: 1,
+          courtNames: const ['Cancha Sintética 1'],
+          amount: 50000,
+        ),
+      ],
+    );
+
+    setUp(() {
+      repository = _MockRepository();
+      when(() => repository.coupon('c-1')).thenAnswer((_) async => _coupon);
+      when(
+        () => repository.cards(
+          'c-1',
+          status: CouponCardStatus.redeemed,
+          page: 1,
+        ),
+      ).thenAnswer((_) async => (items: [redeemedCard], total: 1));
+
+      if (sl.isRegistered<CouponDetailCubit>()) {
+        sl.unregister<CouponDetailCubit>();
+      }
+      sl.registerFactory(
+        () => CouponDetailCubit(
+          getCoupon: GetCoupon(repository),
+          getCards: GetCouponCards(repository),
+        ),
+      );
+    });
+
+    tearDown(() {
+      if (sl.isRegistered<CouponDetailCubit>()) {
+        sl.unregister<CouponDetailCubit>();
+      }
+    });
+
+    testWidgets('muestra modal con lista de personas redimidas y permite filtrar', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () => showCouponRedemptionsSheet(
+                  context,
+                  coupon: _coupon,
+                ),
+                child: const Text('Abrir modal redimidos'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Abrir modal redimidos'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Clientes que han redimido'), findsOneWidget);
+      expect(find.text('Carlos Pibe'), findsOneWidget);
+      expect(find.textContaining('315 123 4567'), findsOneWidget);
+      expect(find.text('Cancha gratis'), findsOneWidget);
+      expect(find.textContaining('Descuento: \$50.000'), findsOneWidget);
+
+      // Probar filtro de búsqueda local
+      await tester.enterText(
+        find.byType(TextField),
+        'Pibe',
+      );
+      await tester.pump();
+      expect(find.text('Carlos Pibe'), findsOneWidget);
+
+      await tester.enterText(
+        find.byType(TextField),
+        'Nadie',
+      );
+      await tester.pump();
+      expect(find.text('Carlos Pibe'), findsNothing);
+      expect(find.text('No se encontraron clientes'), findsOneWidget);
     });
   });
 }

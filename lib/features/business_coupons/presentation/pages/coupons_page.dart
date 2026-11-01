@@ -14,13 +14,14 @@ import '../../domain/entities/coupon.dart';
 import '../bloc/coupons_cubit.dart';
 import '../widgets/coupon_form_dialog.dart';
 import '../widgets/coupon_labels.dart';
+import '../widgets/coupon_redemptions_sheet.dart';
 
 /// Cupones del negocio. Se desactivan con el interruptor; borrar solo se puede
 /// si aún no hay bonos ganados ni redimidos (lo valida la API).
 class CouponsPage extends StatelessWidget {
   const CouponsPage({super.key});
 
-  static const _maxWidth = 1200.0;
+  static const _side = 16.0;
 
   Future<void> _edit(BuildContext context, [Coupon? coupon]) async {
     if (!ensureCanWrite(context)) return;
@@ -128,114 +129,111 @@ class CouponsPage extends StatelessWidget {
             context: context,
             removeTop: true,
             child: BlocBuilder<CouponsCubit, CouponsState>(
-              builder: (context, state) => switch (state.load) {
-                CouponsLoad.loading => const Center(
-                  child: CircularProgressIndicator(),
-                ),
-                CouponsLoad.failure => Center(
-                  child: TextButton.icon(
-                    onPressed: () => context.read<CouponsCubit>().load(),
-                    icon: const Icon(Icons.refresh_rounded),
-                    label: const Text(
-                      'No pudimos cargar los cupones. Reintentar',
+              builder: (context, state) {
+                final visible = state.visible;
+                return switch (state.load) {
+                  CouponsLoad.loading => const Center(
+                    child: CircularProgressIndicator(),
+                  ),
+                  CouponsLoad.failure => Center(
+                    child: TextButton.icon(
+                      onPressed: () => context.read<CouponsCubit>().load(),
+                      icon: const Icon(Icons.refresh_rounded),
+                      label: const Text(
+                        'No pudimos cargar los cupones. Reintentar',
+                      ),
                     ),
                   ),
-                ),
-                CouponsLoad.ready => LayoutBuilder(
-                  builder: (context, constraints) {
-                    final side = ((constraints.maxWidth - _maxWidth) / 2).clamp(
-                      16.0,
-                      double.infinity,
-                    );
-                    final visible = state.visible;
-                    return CustomScrollView(
-                      slivers: [
-                        SliverPadding(
-                          padding: EdgeInsets.fromLTRB(side, 24, side, 16),
-                          sliver: SliverToBoxAdapter(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                _ViewHeader(
-                                  onCreate: canWrite
-                                      ? () => _edit(context)
-                                      : null,
-                                ),
+                  CouponsLoad.ready => CustomScrollView(
+                    slivers: [
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(
+                          _side,
+                          24,
+                          _side,
+                          16,
+                        ),
+                        sliver: SliverToBoxAdapter(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              _ViewHeader(
+                                onCreate: canWrite
+                                    ? () => _edit(context)
+                                    : null,
+                              ),
+                              const SizedBox(height: 20),
+                              _Metrics(state: state),
+                              if (state.coupons.isNotEmpty) ...[
                                 const SizedBox(height: 20),
-                                _Metrics(state: state),
-                                if (state.coupons.isNotEmpty) ...[
-                                  const SizedBox(height: 20),
-                                  _SearchAndFilters(state: state),
-                                ],
+                                _SearchAndFilters(state: state),
                               ],
-                            ),
+                            ],
                           ),
                         ),
-                        if (visible.isEmpty)
-                          SliverPadding(
-                            padding: EdgeInsets.symmetric(
-                              horizontal: side,
-                              vertical: 16,
-                            ),
-                            sliver: SliverToBoxAdapter(
-                              child: Text(
-                                state.coupons.isEmpty
-                                    ? 'Crea tu primer cupón: por ejemplo, cada '
-                                          '10 reservas jugadas y pagadas, una '
-                                          'cancha gratis.'
-                                    : 'Ningún cupón coincide con tu búsqueda.',
-                                textAlign: TextAlign.center,
-                                style: AppTypography.bodyMd.copyWith(
-                                  color: AppColors.slate600,
-                                ),
+                      ),
+                      if (visible.isEmpty)
+                        SliverPadding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: _side,
+                            vertical: 16,
+                          ),
+                          sliver: SliverToBoxAdapter(
+                            child: Text(
+                              state.coupons.isEmpty
+                                  ? 'Crea tu primer cupón: por ejemplo, cada '
+                                        '10 reservas jugadas y pagadas, una '
+                                        'cancha gratis.'
+                                  : 'Ningún cupón coincide con tu búsqueda.',
+                              textAlign: TextAlign.center,
+                              style: AppTypography.bodyMd.copyWith(
+                                color: AppColors.slate600,
                               ),
                             ),
-                          )
-                        else
-                          SliverPadding(
-                            padding: EdgeInsets.symmetric(horizontal: side),
-                            sliver: SliverList.separated(
-                              itemCount: visible.length,
-                              separatorBuilder: (_, _) =>
-                                  const SizedBox(height: 12),
-                              itemBuilder: (context, i) {
-                                final coupon = visible[i];
-                                return _CouponTile(
-                                  coupon: coupon,
-                                  onOpen: () => context.push(
-                                    AppRoutes.businessCouponDetailPath(
-                                      coupon.id,
-                                    ),
-                                  ),
-                                  onEdit: canWrite
-                                      ? () => _edit(context, coupon)
-                                      : null,
-                                  onDelete: canWrite
-                                      ? () => _delete(context, coupon)
-                                      : null,
-                                  onToggle: canWrite && !coupon.isClosed
-                                      ? (active) =>
-                                            _toggle(context, coupon, active)
-                                      : null,
-                                );
-                              },
-                            ),
                           ),
+                        )
+                      else
                         SliverPadding(
-                          padding: EdgeInsets.fromLTRB(
-                            side,
-                            20,
-                            side,
-                            bottomInset + 24,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: _side,
                           ),
-                          sliver: const SliverToBoxAdapter(
-                            child: _HowItWorks(),
+                          sliver: SliverList.separated(
+                            itemCount: visible.length,
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(height: 12),
+                            itemBuilder: (context, i) {
+                              final coupon = visible[i];
+                              return _CouponTile(
+                                coupon: coupon,
+                                onOpen: () => context.push(
+                                  AppRoutes.businessCouponDetailPath(coupon.id),
+                                ),
+                                onEdit: canWrite
+                                    ? () => _edit(context, coupon)
+                                    : null,
+                                onDelete: canWrite
+                                    ? () => _delete(context, coupon)
+                                    : null,
+                                onToggle: canWrite && !coupon.isClosed
+                                    ? (active) =>
+                                          _toggle(context, coupon, active)
+                                    : null,
+                              );
+                            },
                           ),
                         ),
-                      ],
-                    );
-                  },
-                ),
+                      SliverPadding(
+                        padding: EdgeInsets.fromLTRB(
+                          _side,
+                          20,
+                          _side,
+                          bottomInset + 24,
+                        ),
+                        sliver: const SliverToBoxAdapter(child: _HowItWorks()),
+                      ),
+                    ],
+                  ),
+                };
               },
             ),
           ),
@@ -612,16 +610,20 @@ class _CouponTile extends StatelessWidget {
           color: AppColors.slate500,
           icon: const Icon(Icons.edit_rounded, size: 18),
         ),
-      if (onDelete case final delete?)
-        PopupMenuButton<VoidCallback>(
-          key: Key('coupon-menu-${coupon.id}'),
-          tooltip: 'Más opciones',
-          icon: Icon(Icons.more_vert, size: 20, color: AppColors.slate500),
-          onSelected: (action) => action(),
-          itemBuilder: (_) => [
+      PopupMenuButton<VoidCallback>(
+        key: Key('coupon-menu-${coupon.id}'),
+        tooltip: 'Más opciones',
+        icon: Icon(Icons.more_vert, size: 20, color: AppColors.slate500),
+        onSelected: (action) => action(),
+        itemBuilder: (_) => [
+          PopupMenuItem(
+            value: () => showCouponRedemptionsSheet(context, coupon: coupon),
+            child: const Text('Ver redimidos'),
+          ),
+          if (onDelete case final delete?)
             PopupMenuItem(value: delete, child: const Text('Borrar')),
-          ],
-        ),
+        ],
+      ),
       if (!coupon.isClosed) ...[
         Container(
           width: 1,
@@ -817,6 +819,62 @@ class _CouponInfo extends StatelessWidget {
             ],
           ),
           style: meta,
+        ),
+        const SizedBox(height: 6),
+        InkWell(
+          borderRadius: BorderRadius.circular(6),
+          onTap: () => showCouponRedemptionsSheet(context, coupon: coupon),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+              color: coupon.redeemedCount > 0
+                  ? AppColors.brandTealLight
+                  : AppColors.slate100,
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(
+                color: coupon.redeemedCount > 0
+                    ? AppColors.brandTeal.withValues(alpha: 0.3)
+                    : AppColors.slate200,
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.people_alt_rounded,
+                  size: 13,
+                  color: coupon.redeemedCount > 0
+                      ? AppColors.brandTeal
+                      : AppColors.slate600,
+                ),
+                const SizedBox(width: 5),
+                Flexible(
+                  child: Text(
+                    coupon.redeemedCount == 1
+                        ? '1 redimido'
+                        : '${coupon.redeemedCount} redimidos',
+                    style: AppTypography.labelSm.copyWith(
+                      color: coupon.redeemedCount > 0
+                          ? AppColors.brandTeal
+                          : AppColors.slate700,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 11,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const SizedBox(width: 2),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 14,
+                  color: coupon.redeemedCount > 0
+                      ? AppColors.brandTeal
+                      : AppColors.slate400,
+                ),
+              ],
+            ),
+          ),
         ),
       ],
     );
