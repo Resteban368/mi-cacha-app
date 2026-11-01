@@ -52,6 +52,7 @@ final class Subscription extends Equatable {
     required this.courtLimit,
     required this.courtsInUse,
     required this.benefits,
+    this.salesModulePrice = 0,
     this.isActive = true,
     this.autoBilling = true,
     this.nextPlanName,
@@ -61,6 +62,9 @@ final class Subscription extends Equatable {
 
   /// Precio mensual en pesos colombianos.
   final int monthlyPrice;
+
+  /// Lo que suma el módulo Ventas e inventario al mes; 0 si no se cobra.
+  final int salesModulePrice;
   final DateTime since;
   final DateTime nextPayment;
   final int courtLimit;
@@ -79,6 +83,9 @@ final class Subscription extends Equatable {
   /// tiene costo.
   bool get isPaidPlan => monthlyPrice > 0;
 
+  /// Total a pagar al mes: plan + módulos.
+  int get totalMonthlyPrice => monthlyPrice + salesModulePrice;
+
   int get freeCourtSlots => (courtLimit - courtsInUse).clamp(0, courtLimit);
 
   /// Uso de canchas entre 0 y 1.
@@ -89,6 +96,7 @@ final class Subscription extends Equatable {
   List<Object?> get props => [
     planName,
     monthlyPrice,
+    salesModulePrice,
     since,
     nextPayment,
     courtLimit,

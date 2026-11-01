@@ -237,6 +237,17 @@ class ReservationsApiDataSource implements ReservationsDataSource {
     documentId: json['documentId'] as String? ?? '',
   );
 
+  static ReservationCouponPayment _couponPayment(Map<String, dynamic> json) =>
+      ReservationCouponPayment(
+        couponName: json['couponName'] as String,
+        amount: _money(json['amount']),
+        balanceAfter: _money(json['balanceAfter']),
+        percent: (json['percent'] as num?)?.toInt(),
+        courts: (json['courts'] as num?)?.toInt(),
+        appliedBy: json['createdByName'] as String?,
+        voided: json['voidedAt'] != null,
+      );
+
   static ReservationPayment _payment(Map<String, dynamic> json) =>
       ReservationPayment(
         id: json['id'] as String,
@@ -273,6 +284,10 @@ class ReservationsApiDataSource implements ReservationsDataSource {
     payments: [
       for (final item in (json['payments'] as List<dynamic>? ?? const []))
         _payment(item as Map<String, dynamic>),
+    ],
+    couponPayments: [
+      for (final item in (json['couponPayments'] as List<dynamic>? ?? const []))
+        _couponPayment(item as Map<String, dynamic>),
     ],
     consumptionsTotal: _money(json['consumptionsTotal']),
     consumptions: [

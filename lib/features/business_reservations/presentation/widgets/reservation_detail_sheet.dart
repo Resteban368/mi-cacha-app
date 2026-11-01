@@ -1304,6 +1304,27 @@ class _FinancialCard extends StatelessWidget {
               const SizedBox(height: 6),
             ],
           ],
+
+          // Pagos con cupón: no suman a «Pagado», ya están en «Descuento».
+          if (r.couponPayments.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            Divider(height: 1, color: AppColors.slate100),
+            const SizedBox(height: 12),
+            Text(
+              'PAGOS CON CUPÓN',
+              style: AppTypography.labelSm.copyWith(
+                color: AppColors.slate500,
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.5,
+              ),
+            ),
+            const SizedBox(height: 8),
+            for (final c in r.couponPayments) ...[
+              _CouponPaymentTile(payment: c),
+              const SizedBox(height: 6),
+            ],
+          ],
         ],
       ),
     );
@@ -1381,6 +1402,83 @@ class _ConsumptionsCard extends StatelessWidget {
               ),
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+class _CouponPaymentTile extends StatelessWidget {
+  const _CouponPaymentTile({required this.payment});
+
+  final ReservationCouponPayment payment;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = payment;
+    final detail = [
+      if (c.voided)
+        'Anulado'
+      else if (c.balanceAfter == 0)
+        'Pago completo'
+      else
+        'Pago parcial',
+      if (c.percent != null) '${c.percent}%',
+      if (c.courts != null)
+        c.courts == 1 ? '1 cancha gratis' : '${c.courts} canchas gratis',
+      'Aplicó: ${c.appliedBy ?? 'No registrado'}',
+    ].join(' · ');
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppColors.slate50,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.slate200),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(
+              color: PaymentMethod.cupon.tint,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(
+              PaymentMethod.cupon.icon,
+              color: PaymentMethod.cupon.color,
+              size: 16,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  c.couponName,
+                  style: AppTypography.bodySm.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.onSurface,
+                  ),
+                ),
+                Text(
+                  detail,
+                  style: AppTypography.bodySm.copyWith(
+                    color: AppColors.slate500,
+                    fontSize: 11,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Text(
+            AppFormatters.cop(c.amount),
+            style: AppTypography.bodyMd.copyWith(
+              fontWeight: FontWeight.w800,
+              color: c.voided ? AppColors.slate500 : AppColors.onSurface,
+              decoration: c.voided ? TextDecoration.lineThrough : null,
+            ),
+          ),
         ],
       ),
     );

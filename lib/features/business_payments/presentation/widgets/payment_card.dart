@@ -29,7 +29,7 @@ class PaymentCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = payment;
     final details = [
-      p.concept.label,
+      p.couponDetail ?? p.concept.label,
       if (p.courtName != null) p.courtName!,
       if (p.reservationStart != null) reservationWhen(p.reservationStart!, now),
     ].join(' · ');

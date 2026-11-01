@@ -140,6 +140,7 @@ class DashboardSummary extends Equatable {
     this.noShowRate = 0,
     this.discounts = 0,
     this.refunds = const CountAmount(),
+    this.couponPayments = const CountAmount(),
   });
 
   /// Reservas que empiezan en el período (incluidas canceladas).
@@ -172,6 +173,9 @@ class DashboardSummary extends Equatable {
   final int discounts;
   final CountAmount refunds;
 
+  /// Bonos redimidos en el período; ya están en [discounts], no son ingreso.
+  final CountAmount couponPayments;
+
   @override
   List<Object?> get props => [
     reservations,
@@ -192,6 +196,7 @@ class DashboardSummary extends Equatable {
     noShowRate,
     discounts,
     refunds,
+    couponPayments,
   ];
 }
 

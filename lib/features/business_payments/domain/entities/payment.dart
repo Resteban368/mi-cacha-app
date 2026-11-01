@@ -9,6 +9,10 @@ enum PaymentMethod {
   bancolombiaQr('BANCOLOMBIA_QR', requiresReference: true),
   transferencia('TRANSFERENCIA', requiresReference: true),
 
+  /// Bono de un cupón: se muestra como pago, pero no es dinero (no suma al
+  /// total ni se puede elegir al registrar un pago).
+  cupon(null, requiresReference: false),
+
   /// Código del catálogo que la app aún no conoce (solo para mostrar).
   otro(null, requiresReference: false);
 
@@ -97,6 +101,8 @@ class Payment extends Equatable {
     this.registeredByBusiness = false,
     int? courtAmount,
     this.productsAmount = 0,
+    this.couponDetail,
+    this.appliedBy,
   }) : courtAmount = courtAmount ?? amount - productsAmount;
 
   final String id;
@@ -128,6 +134,15 @@ class Payment extends Equatable {
   final int courtAmount;
   final int productsAmount;
 
+  /// Solo en un pago con cupón: `Fidelidad · 20% · Pago parcial`.
+  final String? couponDetail;
+
+  /// Solo en un pago con cupón: quien lo aplicó.
+  final String? appliedBy;
+
+  /// Pago con cupón: no entró dinero.
+  bool get isCoupon => method == PaymentMethod.cupon;
+
   /// Pago de una venta de mostrador (sin reserva).
   bool get isWalkInSale => concept == PaymentConcept.venta && courtName == null;
 
@@ -150,6 +165,8 @@ class Payment extends Equatable {
     registeredByBusiness: registeredByBusiness,
     courtAmount: courtAmount,
     productsAmount: productsAmount,
+    couponDetail: couponDetail,
+    appliedBy: appliedBy,
   );
 
   @override
@@ -169,5 +186,7 @@ class Payment extends Equatable {
     registeredByBusiness,
     courtAmount,
     productsAmount,
+    couponDetail,
+    appliedBy,
   ];
 }

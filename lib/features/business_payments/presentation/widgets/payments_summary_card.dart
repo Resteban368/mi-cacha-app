@@ -38,6 +38,14 @@ class PaymentsSummaryCard extends StatelessWidget {
         AppColors.emerald600,
         const Key('summary-walk-in'),
       ),
+      if (s.coupons > 0)
+        (
+          Icons.confirmation_number_outlined,
+          'Cupones (no suman dinero)',
+          s.coupons,
+          AppColors.amber500,
+          const Key('summary-coupons'),
+        ),
     ];
     final total = Column(
       key: const Key('summary-total'),

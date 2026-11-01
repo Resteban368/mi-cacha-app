@@ -42,13 +42,15 @@ void main() {
   });
 
   test('lista los pagos del más reciente al más antiguo', () async {
-    adapter.handler = (_) => (
+    adapter.handler = (options) => (
       200,
-      [
-        payment(id: 'viejo', receivedAt: '2026-10-13T10:00:00.000Z'),
-        payment(id: 'nuevo', method: 'BRE_B', status: 'APPROVED'),
-        payment(id: 'raro', method: 'CRIPTO', status: 'REJECTED'),
-      ],
+      options.path.endsWith('coupon-payments')
+          ? <Object?>[]
+          : [
+              payment(id: 'viejo', receivedAt: '2026-10-13T10:00:00.000Z'),
+              payment(id: 'nuevo', method: 'BRE_B', status: 'APPROVED'),
+              payment(id: 'raro', method: 'CRIPTO', status: 'REJECTED'),
+            ],
     );
 
     final list = await source.getPayments();
@@ -61,6 +63,47 @@ void main() {
     expect(nuevo.reservationStart, DateTime.utc(2026, 10, 14, 23).toLocal());
     expect(list[1].method, PaymentMethod.otro);
     expect(list[1].status, PaymentStatus.rejected);
+  });
+
+  test('un pago con cupón se muestra como tal, parcial o completo', () async {
+    Map<String, Object?> coupon(
+      String id,
+      num balanceAfter, {
+      String? voidedAt,
+    }) => {
+      'id': id,
+      'couponName': 'Fidelidad',
+      'percent': 20,
+      'courts': null,
+      'customerName': 'Ana',
+      'courtName': 'Cancha 2',
+      'reservationStart': '2026-10-14T23:00:00.000Z',
+      'amount': 20000,
+      'balanceAfter': balanceAfter,
+      'createdByName': 'Carlos',
+      'createdAt': '2026-10-14T15:00:00.000Z',
+      'voidedAt': voidedAt,
+    };
+    adapter.handler = (options) => (
+      200,
+      options.path.endsWith('coupon-payments')
+          ? [
+              coupon('c1', 80000),
+              coupon('c2', 0, voidedAt: '2026-10-15T15:00:00.000Z'),
+            ]
+          : <Object?>[],
+    );
+
+    final list = await source.getPayments();
+
+    expect(list.first.method, PaymentMethod.cupon);
+    expect(list.first.isCoupon, isTrue);
+    expect(list.first.status, PaymentStatus.approved);
+    expect(list.first.couponDetail, 'Fidelidad · 20% · Pago parcial');
+    expect(list.first.appliedBy, 'Carlos');
+    expect(list[1].status, PaymentStatus.refunded);
+    expect(list[1].couponDetail, 'Fidelidad · 20% · Pago completo');
+    expect(PaymentMethod.selectable, isNot(contains(PaymentMethod.cupon)));
   });
 
   test('aprobar usa PATCH /:id/approve', () async {

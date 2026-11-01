@@ -74,6 +74,7 @@ class BusinessAccountApiDataSource implements BusinessAccountDataSource {
   static Subscription _subscription(Map<String, dynamic> json) => Subscription(
     planName: json['planName'] as String,
     monthlyPrice: (json['monthlyPrice'] as num).toInt(),
+    salesModulePrice: (json['salesModulePrice'] as num?)?.toInt() ?? 0,
     since: DateTime.parse(json['since'] as String).toLocal(),
     nextPayment: DateTime.parse(json['nextPayment'] as String).toLocal(),
     courtLimit: (json['courtLimit'] as num).toInt(),

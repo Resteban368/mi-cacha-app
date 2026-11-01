@@ -12,6 +12,7 @@ extension PaymentMethodStyle on PaymentMethod {
     PaymentMethod.daviplata => 'Daviplata',
     PaymentMethod.bancolombiaQr => 'Bancolombia QR',
     PaymentMethod.breB => 'Bre-B',
+    PaymentMethod.cupon => 'Cupón',
     PaymentMethod.otro => 'Otro medio',
     PaymentMethod.transferencia => 'Transferencia',
   };
@@ -22,6 +23,7 @@ extension PaymentMethodStyle on PaymentMethod {
     PaymentMethod.daviplata => Icons.account_balance_wallet_outlined,
     PaymentMethod.bancolombiaQr => Icons.qr_code_2_rounded,
     PaymentMethod.breB => Icons.bolt_rounded,
+    PaymentMethod.cupon => Icons.confirmation_number_outlined,
     PaymentMethod.otro => Icons.more_horiz_rounded,
     PaymentMethod.transferencia => Icons.account_balance_outlined,
   };
@@ -32,6 +34,7 @@ extension PaymentMethodStyle on PaymentMethod {
     PaymentMethod.daviplata => const Color(0xFFC81E1E),
     PaymentMethod.bancolombiaQr => const Color(0xFF2B2B2B),
     PaymentMethod.breB => const Color(0xFF1D4ED8),
+    PaymentMethod.cupon => AppColors.amber500,
     PaymentMethod.otro => AppColors.outline,
     PaymentMethod.transferencia => AppColors.brandTeal,
   };
@@ -42,6 +45,7 @@ extension PaymentMethodStyle on PaymentMethod {
     PaymentMethod.daviplata => const Color(0xFFFDECEA),
     PaymentMethod.bancolombiaQr => const Color(0xFFFFF4C2),
     PaymentMethod.breB => const Color(0xFFE0E9FF),
+    PaymentMethod.cupon => AppColors.amber500.withValues(alpha: 0.12),
     PaymentMethod.otro => AppColors.surfaceContainerHigh,
     PaymentMethod.transferencia => AppColors.brandTealLight,
   };
@@ -53,6 +57,7 @@ extension PaymentMethodStyle on PaymentMethod {
     PaymentMethod.bancolombiaQr => 'Código QR',
     PaymentMethod.breB => 'Inmediata',
     PaymentMethod.transferencia => 'Cta. Ahorros',
+    PaymentMethod.cupon => 'No suma dinero',
     PaymentMethod.otro => 'Manual',
   };
 }

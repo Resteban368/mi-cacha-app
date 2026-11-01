@@ -141,6 +141,7 @@ class BusinessDashboardApiDataSource implements BusinessDashboardDataSource {
         noShowRate: _num(summary['noShowRate']),
         discounts: _int(summary['discounts']),
         refunds: _countAmount(summary['refunds']),
+        couponPayments: _countAmount(summary['couponPayments']),
       ),
       occupancyByCourt: [
         for (final c in _list(json['occupancyByCourt']))

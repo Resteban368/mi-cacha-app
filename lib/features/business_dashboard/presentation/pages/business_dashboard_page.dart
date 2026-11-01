@@ -314,6 +314,17 @@ class _Metrics extends StatelessWidget {
             '${s.refunds.count == 1 ? 'devolución' : 'devoluciones'} · '
             '${AppFormatters.cop(s.refunds.amount)}',
       ),
+      KpiCard(
+        key: const Key('kpi-coupon-payments'),
+        icon: Icons.confirmation_number_outlined,
+        label: 'Pagos con cupón',
+        value: AppFormatters.cop(s.couponPayments.amount),
+        accent: AppColors.amber500,
+        detail:
+            '${s.couponPayments.count} '
+            '${s.couponPayments.count == 1 ? 'bono' : 'bonos'} · '
+            'no suman a ingresos',
+      ),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

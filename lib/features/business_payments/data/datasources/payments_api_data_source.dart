@@ -15,10 +15,15 @@ class PaymentsApiDataSource implements PaymentsDataSource {
 
   @override
   Future<List<Payment>> getPayments() async {
-    final response = await apiCall(() => _dio.get<List<dynamic>>(_path));
+    final responses = await Future.wait([
+      apiCall(() => _dio.get<List<dynamic>>(_path)),
+      apiCall(() => _dio.get<List<dynamic>>('/business/coupon-payments')),
+    ]);
     return [
-      for (final item in response.data ?? const [])
+      for (final item in responses[0].data ?? const [])
         fromJson(item as Map<String, dynamic>),
+      for (final item in responses[1].data ?? const [])
+        couponFromJson(item as Map<String, dynamic>),
     ]..sort((a, b) => b.receivedAt.compareTo(a.receivedAt));
   }
 
@@ -71,6 +76,42 @@ class PaymentsApiDataSource implements PaymentsDataSource {
       ),
     );
     return fromJson(response.data!);
+  }
+
+  /// Bono usado para pagar una reserva, como pago que no suma dinero. Uno
+  /// anulado (reserva cancelada) queda como devuelto y sale de la lista.
+  static Payment couponFromJson(Map<String, dynamic> json) {
+    final reservationStart = json['reservationStart'] as String?;
+    final amount = (json['amount'] as num).toInt();
+    final percent = json['percent'] as num?;
+    final courts = json['courts'] as num?;
+    return Payment(
+      id: json['id'] as String,
+      customerName: json['customerName'] as String,
+      amount: amount,
+      method: PaymentMethod.cupon,
+      concept: PaymentConcept.total,
+      receivedAt: DateTime.parse(json['createdAt'] as String).toLocal(),
+      status: json['voidedAt'] == null
+          ? PaymentStatus.approved
+          : PaymentStatus.refunded,
+      courtName: json['courtName'] as String?,
+      reservationStart: reservationStart == null
+          ? null
+          : DateTime.parse(reservationStart).toLocal(),
+      registeredByBusiness: true,
+      couponDetail: [
+        json['couponName'] as String,
+        if (percent != null) '${percent.toInt()}%',
+        if (courts != null)
+          courts == 1 ? '1 cancha gratis' : '${courts.toInt()} canchas gratis',
+        if ((json['balanceAfter'] as num) == 0)
+          'Pago completo'
+        else
+          'Pago parcial',
+      ].join(' · '),
+      appliedBy: json['createdByName'] as String?,
+    );
   }
 
   static Payment fromJson(Map<String, dynamic> json) {

@@ -214,4 +214,33 @@ void main() {
       ),
     ],
   );
+
+  test('un pago con cupón se resume aparte y no suma al total', () {
+    final at = DateTime(2026);
+    final summary = PaymentsSummary.of([
+      Payment(
+        id: 'a',
+        customerName: 'A',
+        amount: 50000,
+        method: PaymentMethod.efectivo,
+        concept: PaymentConcept.total,
+        receivedAt: at,
+        status: PaymentStatus.approved,
+      ),
+      Payment(
+        id: 'b',
+        customerName: 'B',
+        amount: 20000,
+        method: PaymentMethod.cupon,
+        concept: PaymentConcept.total,
+        receivedAt: at,
+        status: PaymentStatus.approved,
+      ),
+    ]);
+
+    expect(summary.total, 50000);
+    expect(summary.coupons, 20000);
+    expect(summary.courts, 50000);
+    expect(summary.byMethod.map((e) => e.key), [PaymentMethod.efectivo]);
+  });
 }

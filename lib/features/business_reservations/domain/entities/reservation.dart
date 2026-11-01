@@ -34,6 +34,44 @@ enum ReservationStatus {
   }
 }
 
+/// Bono de un cupón usado para pagar la reserva; no suma a lo pagado en dinero.
+class ReservationCouponPayment extends Equatable {
+  const ReservationCouponPayment({
+    required this.couponName,
+    required this.amount,
+    required this.balanceAfter,
+    this.percent,
+    this.courts,
+    this.appliedBy,
+    this.voided = false,
+  });
+
+  final String couponName;
+  final int amount;
+
+  /// Lo que quedó por pagar después; 0 = pago completo.
+  final int balanceAfter;
+  final int? percent;
+
+  /// Canchas regaladas; `null` si el premio es un porcentaje.
+  final int? courts;
+  final String? appliedBy;
+
+  /// Anulado al cancelar la reserva.
+  final bool voided;
+
+  @override
+  List<Object?> get props => [
+    couponName,
+    amount,
+    balanceAfter,
+    percent,
+    courts,
+    appliedBy,
+    voided,
+  ];
+}
+
 /// Pago asociado a una reserva.
 class ReservationPayment extends Equatable {
   const ReservationPayment({
@@ -145,6 +183,7 @@ class Reservation extends Equatable {
     this.discount = 0,
     this.currency = 'COP',
     this.payments = const [],
+    this.couponPayments = const [],
     this.consumptionsTotal = 0,
     this.consumptions = const [],
     this.cancellationReason,
@@ -188,6 +227,9 @@ class Reservation extends Equatable {
   final int discount;
   final String currency;
   final List<ReservationPayment> payments;
+
+  /// Bonos usados para pagar esta reserva (o su grupo).
+  final List<ReservationCouponPayment> couponPayments;
 
   /// Suma de los consumos activos (bebidas, snacks…) cargados a esta cancha.
   final int consumptionsTotal;
@@ -267,6 +309,7 @@ class Reservation extends Equatable {
     discount,
     currency,
     payments,
+    couponPayments,
     consumptionsTotal,
     consumptions,
     cancellationReason,

@@ -61,7 +61,7 @@ class SubscriptionCard extends StatelessWidget {
               children: [
                 _Header(plan: plan),
                 const SizedBox(height: 12),
-                _Price(price: plan.monthlyPrice),
+                _Price(plan: plan),
                 if (plan.isPaidPlan) ...[
                   const SizedBox(height: 8),
                   _ContractedCourts(courtLimit: plan.courtLimit),
@@ -190,9 +190,9 @@ class _StatusBadge extends StatelessWidget {
 }
 
 class _Price extends StatelessWidget {
-  const _Price({required this.price});
+  const _Price({required this.plan});
 
-  final int price;
+  final Subscription plan;
 
   @override
   Widget build(BuildContext context) {
@@ -202,45 +202,95 @@ class _Price extends StatelessWidget {
         color: AppColors.surfaceContainerLow.withValues(alpha: 0.7),
         borderRadius: BorderRadius.circular(14),
       ),
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 8,
-        runSpacing: 6,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text.rich(
-            TextSpan(
-              children: [
-                TextSpan(
-                  text: AppFormatters.cop(price),
-                  style: AppTypography.displayLg.copyWith(
-                    fontSize: 28,
-                    color: AppColors.brandTeal,
-                  ),
-                ),
-                TextSpan(
-                  text: ' COP / mes',
-                  style: AppTypography.bodyMd.copyWith(
-                    color: AppColors.onSurfaceVariant,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
+          Text(
+            'Total a pagar',
+            style: AppTypography.labelMd.copyWith(
+              color: AppColors.onSurfaceVariant,
             ),
           ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-            decoration: BoxDecoration(
-              color: AppColors.surfaceContainerLowest,
-              borderRadius: BorderRadius.circular(4),
-            ),
-            child: Text(
-              'Sin sobrecostos',
-              style: AppTypography.labelSm.copyWith(color: AppColors.brandTeal),
-            ),
+          const SizedBox(height: 2),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: AppFormatters.cop(plan.totalMonthlyPrice),
+                      style: AppTypography.displayLg.copyWith(
+                        fontSize: 28,
+                        color: AppColors.brandTeal,
+                      ),
+                    ),
+                    TextSpan(
+                      text: ' COP / mes',
+                      style: AppTypography.bodyMd.copyWith(
+                        color: AppColors.onSurfaceVariant,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (plan.salesModulePrice == 0)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.surfaceContainerLowest,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Text(
+                    'Sin sobrecostos',
+                    style: AppTypography.labelSm.copyWith(
+                      color: AppColors.brandTeal,
+                    ),
+                  ),
+                ),
+            ],
           ),
+          if (plan.salesModulePrice > 0) ...[
+            const SizedBox(height: 8),
+            _PriceLine(
+              label: 'Plan ${plan.planName}',
+              amount: plan.monthlyPrice,
+            ),
+            const SizedBox(height: 2),
+            _PriceLine(
+              label: 'Ventas e inventario',
+              amount: plan.salesModulePrice,
+            ),
+          ],
         ],
       ),
+    );
+  }
+}
+
+class _PriceLine extends StatelessWidget {
+  const _PriceLine({required this.label, required this.amount});
+
+  final String label;
+  final int amount;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = AppTypography.bodyMd.copyWith(
+      color: AppColors.onSurfaceVariant,
+    );
+    return Row(
+      children: [
+        Expanded(child: Text(label, style: style)),
+        Text(AppFormatters.cop(amount), style: style),
+      ],
     );
   }
 }

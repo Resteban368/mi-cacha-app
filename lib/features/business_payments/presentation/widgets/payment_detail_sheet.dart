@@ -31,14 +31,23 @@ class _PaymentDetail extends StatelessWidget {
     final p = payment;
     final rows = <(String, String)>[
       ('Cliente', p.customerName),
-      ('Concepto', p.concept.label),
+      if (p.couponDetail case final coupon?)
+        ('Cupón', coupon)
+      else
+        ('Concepto', p.concept.label),
       ('Medio de pago', p.method.label),
       if (p.reference != null) ('Referencia', p.reference!),
       if (p.courtName != null) ('Cancha', p.courtName!),
       if (p.reservationStart != null)
         ('Reserva', _dateTime(p.reservationStart!)),
-      ('Recibido', _dateTime(p.receivedAt)),
-      ('Registrado por', p.registeredByBusiness ? 'El negocio' : 'El jugador'),
+      (p.isCoupon ? 'Aplicado' : 'Recibido', _dateTime(p.receivedAt)),
+      if (p.isCoupon)
+        ('Aplicado por', p.appliedBy ?? 'No registrado')
+      else
+        (
+          'Registrado por',
+          p.registeredByBusiness ? 'El negocio' : 'El jugador',
+        ),
       ('Estado', p.status.label),
       if (p.note != null && p.note!.isNotEmpty) ('Nota', p.note!),
     ];

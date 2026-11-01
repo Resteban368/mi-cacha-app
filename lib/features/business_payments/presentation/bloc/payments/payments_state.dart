@@ -69,12 +69,18 @@ final class PaymentsSummary extends Equatable {
     this.courts = 0,
     this.consumptions = 0,
     this.walkIn = 0,
+    this.coupons = 0,
   });
 
   factory PaymentsSummary.of(List<Payment> payments) {
     final byMethod = <PaymentMethod, int>{};
-    var courts = 0, consumptions = 0, walkIn = 0, total = 0;
+    var courts = 0, consumptions = 0, walkIn = 0, total = 0, coupons = 0;
     for (final p in payments) {
+      // El cupón se muestra aparte: no entró dinero.
+      if (p.isCoupon) {
+        coupons += p.amount;
+        continue;
+      }
       total += p.amount;
       byMethod[p.method] = (byMethod[p.method] ?? 0) + p.amount;
       if (p.isWalkInSale) {
@@ -92,6 +98,7 @@ final class PaymentsSummary extends Equatable {
       courts: courts,
       consumptions: consumptions,
       walkIn: walkIn,
+      coupons: coupons,
     );
   }
 
@@ -107,6 +114,9 @@ final class PaymentsSummary extends Equatable {
   final int consumptions;
   final int walkIn;
 
+  /// Valor cubierto con cupones; no suma a [total].
+  final int coupons;
+
   @override
   List<Object?> get props => [
     count,
@@ -115,6 +125,7 @@ final class PaymentsSummary extends Equatable {
     courts,
     consumptions,
     walkIn,
+    coupons,
   ];
 }
 
