@@ -25,8 +25,6 @@ import '../widgets/sales_module_locked.dart';
 class InventoryPage extends StatelessWidget {
   const InventoryPage({super.key});
 
-  static const _maxWidth = 1280.0;
-
   @override
   Widget build(BuildContext context) {
     const topBar = AppTopBar(
@@ -72,10 +70,7 @@ class InventoryPage extends StatelessWidget {
                       SliverPadding(
                         padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                         sliver: SliverToBoxAdapter(
-                          child: _Centered(
-                            maxWidth: _maxWidth,
-                            child: _HeaderSection(state: state),
-                          ),
+                          child: _HeaderSection(state: state),
                         ),
                       ),
                       if (state.overview.items.isEmpty)
@@ -135,45 +130,40 @@ class InventoryPage extends StatelessWidget {
                         SliverToBoxAdapter(
                           child: Padding(
                             padding: const EdgeInsets.all(32),
-                            child: _Centered(
-                              maxWidth: _maxWidth,
-                              child: Container(
-                                padding: const EdgeInsets.all(24),
-                                decoration: BoxDecoration(
-                                  color: AppColors.surfaceContainerLowest,
-                                  borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(color: AppColors.slate200),
-                                ),
-                                child: Column(
-                                  children: [
-                                    Icon(
-                                      Icons.search_off_rounded,
-                                      size: 36,
-                                      color: AppColors.slate400,
+                            child: Container(
+                              padding: const EdgeInsets.all(24),
+                              decoration: BoxDecoration(
+                                color: AppColors.surfaceContainerLowest,
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(color: AppColors.slate200),
+                              ),
+                              child: Column(
+                                children: [
+                                  Icon(
+                                    Icons.search_off_rounded,
+                                    size: 36,
+                                    color: AppColors.slate400,
+                                  ),
+                                  const SizedBox(height: 12),
+                                  Text(
+                                    'Ningún producto coincide con el filtro o búsqueda.',
+                                    textAlign: TextAlign.center,
+                                    style: AppTypography.bodyMd.copyWith(
+                                      color: AppColors.slate600,
+                                      fontWeight: FontWeight.w600,
                                     ),
-                                    const SizedBox(height: 12),
-                                    Text(
-                                      'Ningún producto coincide con el filtro o búsqueda.',
-                                      textAlign: TextAlign.center,
-                                      style: AppTypography.bodyMd.copyWith(
-                                        color: AppColors.slate600,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 8),
-                                    TextButton(
-                                      onPressed: () {
-                                        context.read<InventoryCubit>().filter(
-                                          InventoryFilter.all,
-                                        );
-                                        context.read<InventoryCubit>().search(
-                                          '',
-                                        );
-                                      },
-                                      child: const Text('Limpiar filtros'),
-                                    ),
-                                  ],
-                                ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  TextButton(
+                                    onPressed: () {
+                                      context.read<InventoryCubit>().filter(
+                                        InventoryFilter.all,
+                                      );
+                                      context.read<InventoryCubit>().search('');
+                                    },
+                                    child: const Text('Limpiar filtros'),
+                                  ),
+                                ],
                               ),
                             ),
                           ),
@@ -190,12 +180,8 @@ class InventoryPage extends StatelessWidget {
                             itemCount: state.visible.length,
                             separatorBuilder: (_, _) =>
                                 const SizedBox(height: 10),
-                            itemBuilder: (context, i) => _Centered(
-                              maxWidth: _maxWidth,
-                              child: _ProductStockTile(
-                                product: state.visible[i],
-                              ),
-                            ),
+                            itemBuilder: (context, i) =>
+                                _ProductStockTile(product: state.visible[i]),
                           ),
                         ),
                     ],
@@ -208,21 +194,6 @@ class InventoryPage extends StatelessWidget {
       ],
     );
   }
-}
-
-class _Centered extends StatelessWidget {
-  const _Centered({required this.child, required this.maxWidth});
-
-  final Widget child;
-  final double maxWidth;
-
-  @override
-  Widget build(BuildContext context) => Center(
-    child: ConstrainedBox(
-      constraints: BoxConstraints(maxWidth: maxWidth),
-      child: child,
-    ),
-  );
 }
 
 /// Banner Hero con gradiente de cancha, KPIs de stock y barra de filtros.

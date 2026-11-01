@@ -31,8 +31,6 @@ class SalesPage extends StatelessWidget {
   /// Para pruebas; por defecto el carrito sale del contenedor.
   final SaleCartCubit Function()? createCartCubit;
 
-  static const _maxWidth = 1280.0;
-
   Future<void> _newSale(BuildContext context) async {
     if (!ensureCanWrite(context)) return;
     // Sin caja abierta no se vende (la API también lo valida).
@@ -127,7 +125,7 @@ class SalesPage extends StatelessWidget {
                             : 16.0;
                         final width = (constraints.maxWidth - gutter * 2).clamp(
                           0.0,
-                          _maxWidth,
+                          double.infinity,
                         );
                         return ListView(
                           physics: const AlwaysScrollableScrollPhysics(),
