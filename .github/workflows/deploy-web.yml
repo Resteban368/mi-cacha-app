@@ -1,8 +1,14 @@
-# Compila la app para web y la publica en Vercel (proyecto mi-cancha-app)
+# Compila la app para web y la publica en el VPS (negocio.micanchaapp.com)
 # en cada push a main. También se puede lanzar a mano desde Actions.
 #
-# Requiere el secreto VERCEL_TOKEN en el repo
-# (Settings → Secrets and variables → Actions).
+# El VPS sirve los archivos con Nginx desde /srv/mi-cancha/negocio/web
+# (servicio "negocio" del proyecto mi_cancha_app en Easypanel; la config de
+# Nginx está copiada en deploy/negocio.nginx.conf). Los cambios se ven al
+# instante, sin reiniciar nada.
+#
+# Requiere el secreto VPS_DEPLOY_KEY en el repo
+# (Settings → Secrets and variables → Actions): llave privada del usuario
+# "deploy" del VPS, que solo puede hacer rsync a esa carpeta.
 name: Desplegar web
 
 on:
@@ -16,8 +22,9 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  VERCEL_ORG_ID: team_8t54Fg4DwEQhPEvhfh2mC10w
-  VERCEL_PROJECT_ID: prj_S3Bsood139tkt9CarhPhGVafN01v
+  VPS_HOST: 179.66.129.62
+  # Huella del servidor: si cambia, el despliegue falla en vez de conectarse.
+  VPS_HOST_KEY: "179.66.129.62 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIN31a/mzbgTjtK4HTCJWaci8WfPALalMO+pJLEHJ7fPt"
 
 jobs:
   deploy:
@@ -34,18 +41,29 @@ jobs:
 
       - run: flutter pub get
 
-      # web/vercel.json se copia a build/web: rutas de la SPA y sin caché
-      # para index.html y el service worker.
       - run: flutter build web --release
 
-      - run: npm install --global vercel@54.1.0
-
-      - name: Publicar en producción
+      - name: Preparar la llave SSH
         env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VPS_DEPLOY_KEY: ${{ secrets.VPS_DEPLOY_KEY }}
         run: |
-          if [ -z "$VERCEL_TOKEN" ]; then
-            echo "::error::El secreto VERCEL_TOKEN no está configurado en GitHub Secrets (Settings -> Secrets and variables -> Actions -> Repository secrets -> VERCEL_TOKEN)."
+          if [ -z "$VPS_DEPLOY_KEY" ]; then
+            echo "::error::El secreto VPS_DEPLOY_KEY no está configurado en GitHub Secrets (Settings -> Secrets and variables -> Actions -> Repository secrets -> VPS_DEPLOY_KEY)."
             exit 1
           fi
-          vercel deploy build/web --prod --yes --token="$VERCEL_TOKEN"
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$VPS_DEPLOY_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$VPS_HOST_KEY" > ~/.ssh/known_hosts
+
+      # --delay-updates deja todos los archivos nuevos en su sitio al final, para
+      # no servir un index.html nuevo con un main.dart.js viejo a mitad de subida.
+      # La ruta "./" es la carpeta web: el usuario deploy no puede salir de ella.
+      - name: Publicar en el VPS
+        run: |
+          rsync -rlz --checksum --delete --delay-updates \
+            -e "ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes" \
+            build/web/ "deploy@${VPS_HOST}:./"
+
+      - name: Comprobar que la web responde
+        run: curl -fsS -o /dev/null https://negocio.micanchaapp.com/
