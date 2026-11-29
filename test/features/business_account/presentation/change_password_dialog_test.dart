@@ -94,6 +94,15 @@ void main() {
     verifyNever(() => changePassword(any()));
   });
 
+  testWidgets('la nueva debe combinar letras y números', (tester) async {
+    await open(tester);
+    await fill(tester, next: '12345678', confirm: '12345678');
+    await submit(tester);
+
+    expect(find.text('Debe combinar letras y números'), findsOneWidget);
+    verifyNever(() => changePassword(any()));
+  });
+
   testWidgets('la nueva no puede ser igual a la actual', (tester) async {
     await open(tester);
     await fill(tester, current: 'misma1234', next: 'misma1234');

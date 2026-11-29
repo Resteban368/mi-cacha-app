@@ -21,6 +21,7 @@ void main() {
   const credentials = EmailCredentials(email: 'a@b.co', password: '123');
   const session = Session(
     accessToken: 'tok',
+    refreshToken: 'refresh-tok',
     role: 'ADMIN_NEGOCIO',
     displayName: 'Andrés Gómez',
   );
@@ -46,8 +47,13 @@ void main() {
     );
   });
 
-  BusinessLoginResponse response(String role) =>
-      (accessToken: 'tok', id: 'u1', displayName: 'Andrés Gómez', role: role);
+  BusinessLoginResponse response(String role) => (
+    accessToken: 'tok',
+    refreshToken: 'refresh-tok',
+    id: 'u1',
+    displayName: 'Andrés Gómez',
+    role: role,
+  );
 
   test('login correcto guarda la sesión y devuelve el usuario', () async {
     when(
@@ -106,7 +112,33 @@ void main() {
   }
 
   test('signOut cierra la sesión', () async {
+    when(() => sessionManager.refreshToken).thenReturn(null);
     await repository.signOut();
     verify(() => sessionManager.end()).called(1);
+    verifyNever(() => api.logout(any()));
   });
+
+  test('signOut revoca el refresh token en la API', () async {
+    when(() => sessionManager.refreshToken).thenReturn('refresh-tok');
+    when(() => api.logout('refresh-tok')).thenAnswer((_) async {});
+
+    await repository.signOut();
+
+    verify(() => api.logout('refresh-tok')).called(1);
+    verify(() => sessionManager.end()).called(1);
+  });
+
+  test(
+    'signOut cierra la sesión local aunque la API falle al revocar',
+    () async {
+      when(() => sessionManager.refreshToken).thenReturn('refresh-tok');
+      when(
+        () => api.logout('refresh-tok'),
+      ).thenThrow(const ApiException(ApiErrorKind.network));
+
+      await repository.signOut();
+
+      verify(() => sessionManager.end()).called(1);
+    },
+  );
 }

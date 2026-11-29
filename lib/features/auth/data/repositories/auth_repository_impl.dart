@@ -57,6 +57,7 @@ class AuthRepositoryImpl implements AuthRepository {
     await _session.start(
       Session(
         accessToken: response.accessToken,
+        refreshToken: response.refreshToken,
         role: response.role,
         displayName: response.displayName,
       ),
@@ -70,7 +71,16 @@ class AuthRepositoryImpl implements AuthRepository {
 
   @override
   Future<void> signOut() async {
+    final refreshToken = _session.refreshToken;
     await beforeSignOut?.call();
+    if (refreshToken != null) {
+      try {
+        await _businessApi.logout(refreshToken);
+      } on ApiException {
+        // Revocarlo en el servidor es best-effort: igual se cierra la
+        // sesión local aunque la API no responda.
+      }
+    }
     await _session.end();
   }
 }

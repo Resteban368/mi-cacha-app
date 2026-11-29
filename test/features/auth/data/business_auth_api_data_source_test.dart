@@ -23,6 +23,7 @@ void main() {
         201,
         {
           'accessToken': 'eyJ.token',
+          'refreshToken': 'eyJ.refresh',
           'user': {
             'id': 'u1',
             'displayName': 'Andrés Gómez',
@@ -52,6 +53,7 @@ void main() {
       {'email': 'admin@golazo.co', 'password': 'secreto'},
     );
     expect(response.accessToken, 'eyJ.token');
+    expect(response.refreshToken, 'eyJ.refresh');
     expect(response.id, 'u1');
     expect(response.displayName, 'Andrés Gómez');
     expect(response.role, 'ADMIN_NEGOCIO');
@@ -95,6 +97,45 @@ void main() {
       throwsA(
         isA<ApiException>().having((e) => e.kind, 'kind', ApiErrorKind.server),
       ),
+    );
+  });
+
+  test('respuesta sin refreshToken → ApiException server', () async {
+    adapter.handler = (_) => (
+      200,
+      {
+        'accessToken': 'eyJ.token',
+        'user': {'id': 'u1', 'displayName': 'A', 'role': 'ADMIN_NEGOCIO'},
+      },
+    );
+    await expectLater(
+      dataSource.login(credentials),
+      throwsA(
+        isA<ApiException>().having((e) => e.kind, 'kind', ApiErrorKind.server),
+      ),
+    );
+  });
+
+  test('logout envía POST /auth/logout con el refresh token', () async {
+    adapter.handler = (_) => (204, null);
+    await dataSource.logout('eyJ.refresh');
+
+    final request = adapter.requests.single;
+    expect(request.method, 'POST');
+    expect(request.uri.toString(), 'https://api.test/api/v1/auth/logout');
+    expect(
+      request.data is String
+          ? jsonDecode(request.data as String)
+          : request.data,
+      {'refreshToken': 'eyJ.refresh'},
+    );
+  });
+
+  test('logout falla → ApiException', () async {
+    adapter.handler = (_) => (401, {'message': 'Token inválido'});
+    await expectLater(
+      dataSource.logout('expirado'),
+      throwsA(isA<ApiException>()),
     );
   });
 }

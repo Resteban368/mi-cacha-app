@@ -81,4 +81,32 @@ void main() {
     expect(manager.consumeExpired(), isFalse);
     expect(notifications, 0);
   });
+
+  test('updateTokens guarda el par nuevo sin tocar rol ni nombre', () async {
+    const withRefresh = Session(
+      accessToken: 'tok',
+      refreshToken: 'refresh-1',
+      role: 'ADMIN_NEGOCIO',
+      displayName: 'Andrés Gómez',
+    );
+    await manager.start(withRefresh);
+
+    await manager.updateTokens(accessToken: 'tok-2', refreshToken: 'refresh-2');
+
+    const expected = Session(
+      accessToken: 'tok-2',
+      refreshToken: 'refresh-2',
+      role: 'ADMIN_NEGOCIO',
+      displayName: 'Andrés Gómez',
+    );
+    expect(manager.current, expected);
+    expect(manager.refreshToken, 'refresh-2');
+    verify(() => storage.write(expected)).called(1);
+  });
+
+  test('updateTokens sin sesión no hace nada', () async {
+    await manager.updateTokens(accessToken: 'tok', refreshToken: 'refresh');
+    expect(manager.current, isNull);
+    expect(notifications, 0);
+  });
 }

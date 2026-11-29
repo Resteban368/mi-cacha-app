@@ -11,6 +11,12 @@ class PasswordChange extends Equatable {
   static const minLength = 8;
   static const maxLength = 72;
 
+  /// La API rechaza con 400 una contraseña nueva puramente numérica (como
+  /// una cédula): debe combinar letras y números.
+  static final _strongPassword = RegExp(r'^(?=.*[A-Za-z])(?=.*\d).*$');
+
+  static bool isStrong(String password) => _strongPassword.hasMatch(password);
+
   final String currentPassword;
   final String newPassword;
 

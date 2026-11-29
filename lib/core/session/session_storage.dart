@@ -24,6 +24,7 @@ class SecureSessionStorage implements SessionStorage {
     if (token == null || token.isEmpty) return null;
     return Session(
       accessToken: token,
+      refreshToken: await _storage.read(key: SecureStorageKeys.refreshToken),
       role: await _storage.read(key: SecureStorageKeys.userRole) ?? '',
       displayName:
           await _storage.read(key: SecureStorageKeys.userDisplayName) ?? '',
@@ -36,6 +37,15 @@ class SecureSessionStorage implements SessionStorage {
       key: SecureStorageKeys.accessToken,
       value: session.accessToken,
     );
+    final refreshToken = session.refreshToken;
+    if (refreshToken == null) {
+      await _storage.delete(key: SecureStorageKeys.refreshToken);
+    } else {
+      await _storage.write(
+        key: SecureStorageKeys.refreshToken,
+        value: refreshToken,
+      );
+    }
     await _storage.write(key: SecureStorageKeys.userRole, value: session.role);
     await _storage.write(
       key: SecureStorageKeys.userDisplayName,
@@ -46,6 +56,7 @@ class SecureSessionStorage implements SessionStorage {
   @override
   Future<void> clear() async {
     await _storage.delete(key: SecureStorageKeys.accessToken);
+    await _storage.delete(key: SecureStorageKeys.refreshToken);
     await _storage.delete(key: SecureStorageKeys.userRole);
     await _storage.delete(key: SecureStorageKeys.userDisplayName);
   }

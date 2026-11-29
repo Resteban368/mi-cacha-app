@@ -59,6 +59,9 @@ class _ChangePasswordDialogState extends State<ChangePasswordDialog> {
     if (password.length > PasswordChange.maxLength) {
       return 'Debe tener máximo ${PasswordChange.maxLength} caracteres';
     }
+    if (!PasswordChange.isStrong(password)) {
+      return 'Debe combinar letras y números';
+    }
     if (password == _current.text) {
       return 'Debe ser distinta a la actual';
     }
@@ -124,7 +127,8 @@ class _ChangePasswordDialogState extends State<ChangePasswordDialog> {
                     const SizedBox(height: 4),
                     Text(
                       'Usa entre ${PasswordChange.minLength} y '
-                      '${PasswordChange.maxLength} caracteres.',
+                      '${PasswordChange.maxLength} caracteres, '
+                      'combinando letras y números.',
                       style: AppTypography.bodySm.copyWith(
                         color: AppColors.onSurfaceVariant,
                       ),

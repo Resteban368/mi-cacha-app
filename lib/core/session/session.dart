@@ -4,6 +4,7 @@ import 'package:equatable/equatable.dart';
 final class Session extends Equatable {
   const Session({
     required this.accessToken,
+    this.refreshToken,
     required this.role,
     required this.displayName,
   });
@@ -12,6 +13,9 @@ final class Session extends Equatable {
   static const businessAdminRole = 'ADMIN_NEGOCIO';
 
   final String accessToken;
+
+  /// De un solo uso: la API entrega uno nuevo en cada `POST /auth/refresh`.
+  final String? refreshToken;
 
   /// Rol tal como lo envía la API (`ADMIN_NEGOCIO`, `JUGADOR`, …).
   final String role;
@@ -24,5 +28,5 @@ final class Session extends Equatable {
   String toString() => 'Session($role, $displayName, ***)';
 
   @override
-  List<Object?> get props => [accessToken, role, displayName];
+  List<Object?> get props => [accessToken, refreshToken, role, displayName];
 }

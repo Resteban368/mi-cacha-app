@@ -19,6 +19,13 @@ const admin = Session(
   displayName: 'Andrés',
 );
 
+const adminWithRefresh = Session(
+  accessToken: 'tok',
+  refreshToken: 'refresh-1',
+  role: 'ADMIN_NEGOCIO',
+  displayName: 'Andrés',
+);
+
 void main() {
   setUpAll(() => registerFallbackValue(admin));
 
@@ -112,6 +119,45 @@ void main() {
         throwsA(isA<DioException>()),
       );
       expect(session.consumeExpired(), isFalse);
+    });
+
+    test(
+      'un 401 con refreshToken renueva la sesión y reintenta una vez',
+      () async {
+        await session.start(adminWithRefresh);
+        var refreshCalls = 0;
+        adapter.handler = (options) {
+          if (options.path.endsWith('/auth/refresh')) {
+            refreshCalls++;
+            return (200, {'accessToken': 'tok-2', 'refreshToken': 'refresh-2'});
+          }
+          if (options.headers['Authorization'] == 'Bearer tok-2') {
+            return (200, {'ok': true});
+          }
+          return (401, {'message': 'Token inválido o expirado'});
+        };
+
+        final response = await dio.get<void>('/business/profile');
+
+        expect(response.statusCode, 200);
+        expect(refreshCalls, 1);
+        expect(session.accessToken, 'tok-2');
+        expect(session.refreshToken, 'refresh-2');
+        expect(session.consumeExpired(), isFalse);
+      },
+    );
+
+    test('un 401 cuyo refresh también falla vence la sesión', () async {
+      await session.start(adminWithRefresh);
+      adapter.handler = (options) =>
+          (401, {'message': 'Token inválido o expirado'});
+
+      await expectLater(
+        dio.get<void>('/business/profile'),
+        throwsA(isA<DioException>()),
+      );
+      expect(session.current, isNull);
+      expect(session.consumeExpired(), isTrue);
     });
   });
 

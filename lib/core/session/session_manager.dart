@@ -17,6 +17,7 @@ class SessionManager extends ChangeNotifier {
 
   Session? get current => _session;
   String? get accessToken => _session?.accessToken;
+  String? get refreshToken => _session?.refreshToken;
   bool get isBusinessAdmin => _session?.isBusinessAdmin ?? false;
 
   /// Lee la sesión guardada una sola vez (llamadas concurrentes comparten
@@ -37,6 +38,26 @@ class SessionManager extends ChangeNotifier {
     _session = session;
     _restoring = Future.value(session);
     _expired = false;
+    notifyListeners();
+  }
+
+  /// Guarda el par de tokens nuevo que entrega `POST /auth/refresh`, sin
+  /// tocar el resto de la sesión. No hace nada si ya no hay sesión (p. ej.
+  /// venció mientras el refresh estaba en vuelo).
+  Future<void> updateTokens({
+    required String accessToken,
+    required String refreshToken,
+  }) async {
+    final current = _session;
+    if (current == null) return;
+    final updated = Session(
+      accessToken: accessToken,
+      refreshToken: refreshToken,
+      role: current.role,
+      displayName: current.displayName,
+    );
+    await _storage.write(updated);
+    _session = updated;
     notifyListeners();
   }
 
