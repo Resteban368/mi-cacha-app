@@ -1,24 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:go_router/go_router.dart';
 
-import '../../../../core/router/app_routes.dart';
-import '../../../../core/session/business_modules.dart';
 import '../../../../core/session/write_access.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/widgets/app_add_fab.dart';
-import '../../../../core/widgets/app_top_bar.dart';
 import '../../domain/entities/employee.dart';
 import '../../domain/usecases/employees_usecases.dart';
+import '../bloc/cash_registers_cubit.dart';
 import '../bloc/employees_cubit.dart';
-import '../widgets/sales_module_locked.dart';
 
-/// Cajeros del negocio: quién puede abrir, entregar y cerrar las cajas con
-/// su cédula y su PIN. No se borran: se desactivan.
-class EmployeesPage extends StatelessWidget {
-  const EmployeesPage({super.key});
+/// Lista de cajeros del negocio: quién puede abrir, entregar y cerrar las
+/// cajas con su cédula y su PIN. No se borran: se desactivan. Vive dentro de
+/// la sección "Cajas y cajeros".
+class EmployeesView extends StatelessWidget {
+  const EmployeesView({super.key});
 
   Future<void> _edit(BuildContext context, [Employee? employee]) async {
     if (!ensureCanWrite(context)) return;
@@ -36,6 +33,30 @@ class EmployeesPage extends StatelessWidget {
             employee == null ? 'Cajero registrado.' : 'Cajero actualizado.',
           ),
         ),
+      );
+  }
+
+  /// Solo el PIN: el cajero olvidó el suyo.
+  Future<void> _resetPin(BuildContext context, Employee employee) async {
+    if (!ensureCanWrite(context)) return;
+    final cubit = context.read<EmployeesCubit>();
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (_) => _ResetPinDialog(
+        employee: employee,
+        onSave: (pin) => cubit.save((
+          id: employee.id,
+          name: employee.name,
+          documentId: employee.documentId,
+          pin: pin,
+        )),
+      ),
+    );
+    if (saved != true || !context.mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text('Nuevo PIN guardado para ${employee.name}.')),
       );
   }
 
@@ -58,96 +79,79 @@ class EmployeesPage extends StatelessWidget {
       );
   }
 
+  /// Caja en la que cada cajero tiene el turno ahora, por nombre. Vacío si no
+  /// hay cajas a mano (p. ej. en pruebas).
+  static Map<String, String> _onShift(BuildContext context) {
+    try {
+      final state = context.watch<CashRegistersCubit>().state;
+      return {
+        for (final current in state.currents.values)
+          if (current.activeShift case final shift?)
+            shift.employeeName: current.register.name,
+      };
+    } on ProviderNotFoundException {
+      return const {};
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final topBar = AppTopBar(
-      title: 'Cajeros',
-      subtitle: 'Quién abre y cierra las cajas con su PIN',
-      icon: Icons.badge_rounded,
-      onBack: () => context.canPop()
-          ? context.pop()
-          : context.go(AppRoutes.businessSales),
-    );
-    if (!BusinessModulesScope.salesOf(context)) {
-      return Column(
-        children: [
-          topBar,
-          const Expanded(child: SalesModuleLocked()),
-        ],
-      );
-    }
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     final canWrite = WriteAccessScope.canWrite(context);
+    final onShift = _onShift(context);
     return Stack(
       children: [
-        Column(
-          children: [
-            topBar,
-            Expanded(
-              child: MediaQuery.removePadding(
-                context: context,
-                removeTop: true,
-                child: BlocBuilder<EmployeesCubit, EmployeesState>(
-                  builder: (context, state) => switch (state.load) {
-                    EmployeesLoad.loading => const Center(
-                      child: CircularProgressIndicator(),
-                    ),
-                    EmployeesLoad.failure => Center(
-                      child: TextButton.icon(
-                        onPressed: () => context.read<EmployeesCubit>().load(),
-                        icon: const Icon(Icons.refresh_rounded),
-                        label: const Text(
-                          'No pudimos cargar los cajeros. Reintentar',
-                        ),
-                      ),
-                    ),
-                    EmployeesLoad.ready when state.employees.isEmpty => Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(32),
-                        child: Text(
-                          'Registra a tus cajeros con su cédula y un PIN de '
-                          '4 a 6 dígitos. Con él abren, entregan y cierran '
-                          'su caja, y queda registrado quién lo hizo.',
-                          textAlign: TextAlign.center,
-                          style: AppTypography.bodyMd.copyWith(
-                            color: AppColors.slate600,
-                          ),
-                        ),
-                      ),
-                    ),
-                    EmployeesLoad.ready => ListView.separated(
-                      padding: EdgeInsets.fromLTRB(
-                        16,
-                        16,
-                        16,
-                        bottomInset + 96,
-                      ),
-                      itemCount: state.employees.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 8),
-                      itemBuilder: (context, i) {
-                        final employee = state.employees[i];
-                        return Center(
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 760),
-                            child: _EmployeeTile(
-                              employee: employee,
-                              onEdit: canWrite
-                                  ? () => _edit(context, employee)
-                                  : null,
-                              onToggle: canWrite
-                                  ? (active) =>
-                                        _toggle(context, employee, active)
-                                  : null,
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  },
+        BlocBuilder<EmployeesCubit, EmployeesState>(
+          builder: (context, state) => switch (state.load) {
+            EmployeesLoad.loading => const Center(
+              child: CircularProgressIndicator(),
+            ),
+            EmployeesLoad.failure => Center(
+              child: TextButton.icon(
+                onPressed: () => context.read<EmployeesCubit>().load(),
+                icon: const Icon(Icons.refresh_rounded),
+                label: const Text('No pudimos cargar los cajeros. Reintentar'),
+              ),
+            ),
+            EmployeesLoad.ready when state.employees.isEmpty => Center(
+              child: Padding(
+                padding: const EdgeInsets.all(32),
+                child: Text(
+                  'Registra a tus cajeros con su cédula y un PIN de 4 a 6 '
+                  'dígitos. Con él abren, entregan y cierran su caja, y '
+                  'queda registrado quién lo hizo.',
+                  textAlign: TextAlign.center,
+                  style: AppTypography.bodyMd.copyWith(
+                    color: AppColors.slate600,
+                  ),
                 ),
               ),
             ),
-          ],
+            EmployeesLoad.ready => ListView.separated(
+              padding: EdgeInsets.fromLTRB(16, 16, 16, bottomInset + 96),
+              itemCount: state.employees.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 8),
+              itemBuilder: (context, i) {
+                final employee = state.employees[i];
+                return Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 760),
+                    child: _EmployeeTile(
+                      employee: employee,
+                      registerName: onShift[employee.name],
+                      onEdit: canWrite ? () => _edit(context, employee) : null,
+                      onResetPin: canWrite
+                          ? () => _resetPin(context, employee)
+                          : null,
+                      onToggle: canWrite
+                          ? (active) => _toggle(context, employee, active)
+                          : null,
+                    ),
+                  ),
+                );
+              },
+            ),
+          },
         ),
         if (canWrite)
           Positioned(
@@ -163,11 +167,27 @@ class EmployeesPage extends StatelessWidget {
   }
 }
 
+/// `CC ••••567`: la cédula no se muestra completa en la lista.
+String maskedDocument(String documentId) {
+  if (documentId.length <= 3) return 'CC $documentId';
+  return 'CC ••••${documentId.substring(documentId.length - 3)}';
+}
+
 class _EmployeeTile extends StatelessWidget {
-  const _EmployeeTile({required this.employee, this.onEdit, this.onToggle});
+  const _EmployeeTile({
+    required this.employee,
+    this.registerName,
+    this.onEdit,
+    this.onResetPin,
+    this.onToggle,
+  });
 
   final Employee employee;
+
+  /// Caja en la que tiene el turno ahora, si lo tiene.
+  final String? registerName;
   final VoidCallback? onEdit;
+  final VoidCallback? onResetPin;
   final ValueChanged<bool>? onToggle;
 
   @override
@@ -215,7 +235,8 @@ class _EmployeeTile extends StatelessWidget {
                     ),
                     Text(
                       [
-                        'CC ${employee.documentId}',
+                        maskedDocument(employee.documentId),
+                        if (registerName != null) 'En turno: $registerName',
                         if (!active) 'Desactivado',
                       ].join(' · '),
                       style: AppTypography.bodySm.copyWith(
@@ -225,6 +246,13 @@ class _EmployeeTile extends StatelessWidget {
                   ],
                 ),
               ),
+              if (onResetPin != null)
+                IconButton(
+                  key: Key('employee-reset-pin-${employee.id}'),
+                  tooltip: 'Restablecer PIN',
+                  onPressed: onResetPin,
+                  icon: const Icon(Icons.password_rounded, size: 20),
+                ),
               Tooltip(
                 message: active ? 'Desactivar' : 'Activar',
                 child: Switch(
@@ -373,4 +401,83 @@ class _EmployeeDialogState extends State<_EmployeeDialog> {
       ],
     );
   }
+}
+
+/// Solo cambia el PIN de un cajero.
+class _ResetPinDialog extends StatefulWidget {
+  const _ResetPinDialog({required this.employee, required this.onSave});
+
+  final Employee employee;
+  final Future<String?> Function(String pin) onSave;
+
+  @override
+  State<_ResetPinDialog> createState() => _ResetPinDialogState();
+}
+
+class _ResetPinDialogState extends State<_ResetPinDialog> {
+  final _pin = TextEditingController();
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _pin.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_saving) return;
+    if (!Employee.pinPattern.hasMatch(_pin.text)) {
+      setState(() => _error = 'El PIN tiene entre 4 y 6 dígitos.');
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    final error = await widget.onSave(_pin.text);
+    if (!mounted) return;
+    if (error == null) {
+      Navigator.of(context).pop(true);
+    } else {
+      setState(() {
+        _saving = false;
+        _error = error;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    title: Text('Nuevo PIN · ${widget.employee.name}'),
+    content: TextField(
+      key: const Key('employee-new-pin'),
+      controller: _pin,
+      autofocus: true,
+      obscureText: true,
+      keyboardType: TextInputType.number,
+      inputFormatters: [
+        FilteringTextInputFormatter.digitsOnly,
+        LengthLimitingTextInputFormatter(6),
+      ],
+      onSubmitted: (_) => _submit(),
+      decoration: InputDecoration(
+        labelText: 'PIN nuevo',
+        helperText: 'De 4 a 6 dígitos. El anterior deja de servir.',
+        errorText: _error,
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: _saving ? null : () => Navigator.of(context).pop(false),
+        child: const Text('Cancelar'),
+      ),
+      FilledButton(
+        key: const Key('employee-new-pin-save'),
+        onPressed: _saving ? null : _submit,
+        child: Text(_saving ? 'Guardando…' : 'Guardar'),
+      ),
+    ],
+  );
 }

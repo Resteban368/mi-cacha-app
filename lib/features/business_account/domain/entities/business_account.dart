@@ -62,6 +62,8 @@ final class Subscription extends Equatable {
     this.inGrace = false,
     this.graceEndsAt,
     this.planExpired = false,
+    this.trialDaysLeft,
+    this.trialExpired = false,
   });
 
   final String planName;
@@ -103,6 +105,12 @@ final class Subscription extends Equatable {
   /// Venció y pasó la gracia: solo consulta hasta renovar.
   final bool planExpired;
 
+  /// Días que le quedan a la prueba gratuita; `null` si no está en prueba.
+  final int? trialDaysLeft;
+
+  /// La prueba terminó: debe comprar un plan para seguir operando.
+  final bool trialExpired;
+
   /// Un plan de pago que vence en 3 días o menos (todavía sin vencer).
   bool get isExpiringSoon =>
       !inGrace && !planExpired && planDaysLeft != null && planDaysLeft! <= 3;
@@ -139,6 +147,8 @@ final class Subscription extends Equatable {
     inGrace,
     graceEndsAt,
     planExpired,
+    trialDaysLeft,
+    trialExpired,
   ];
 }
 

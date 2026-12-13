@@ -99,6 +99,7 @@ class CashRegistersPanel extends StatelessWidget {
                       registers: active,
                       currents: state.currents,
                       selectedId: state.selectedId,
+                      deviceId: state.deviceRegisterId,
                     ),
                     if (selected != null) ...[
                       const SizedBox(height: 16),
@@ -179,8 +180,8 @@ class _PanelHeader extends StatelessWidget {
               ),
               const SizedBox(height: 2),
               Text(
-                'Los cobros de este equipo van a la caja elegida. Abrir, '
-                'entregar y cerrar piden la cédula y el PIN del cajero.',
+                'El cajero escribe su cédula y PIN al abrir el turno: pagos e '
+                'ingresos no lo piden otra vez. Entregar y cerrar sí.',
                 style: AppTypography.bodySm.copyWith(
                   color: const Color(0xFFCBD5E1),
                 ),
@@ -194,8 +195,7 @@ class _PanelHeader extends StatelessWidget {
           iconColor: Colors.white,
           onSelected: (value) => switch (value) {
             'history' => _history(context),
-            'registers' => showCashRegistersAdmin(context),
-            'employees' => context.go(AppRoutes.businessEmployees),
+            'admin' => context.go(AppRoutes.businessRegistersAdmin),
             'limit' => showCashLimitDialog(context),
             _ => null,
           },
@@ -216,22 +216,15 @@ class _PanelHeader extends StatelessWidget {
                   subtitle: Text('Avisa y frena los cobros en efectivo'),
                 ),
               ),
-            if (canWrite) ...[
+            if (canWrite)
               const PopupMenuItem(
-                value: 'registers',
+                value: 'admin',
                 child: ListTile(
                   leading: Icon(Icons.settings_outlined),
-                  title: Text('Administrar cajas'),
+                  title: Text('Cajas y cajeros'),
+                  subtitle: Text('Crear cajas, cajeros y PIN'),
                 ),
               ),
-              const PopupMenuItem(
-                value: 'employees',
-                child: ListTile(
-                  leading: Icon(Icons.badge_outlined),
-                  title: Text('Cajeros'),
-                ),
-              ),
-            ],
           ],
         ),
       ],
@@ -258,11 +251,15 @@ class _RegisterTabs extends StatelessWidget {
     required this.registers,
     required this.currents,
     required this.selectedId,
+    this.deviceId,
   });
 
   final List<CashRegister> registers;
   final Map<String, CashRegisterCurrent> currents;
   final String? selectedId;
+
+  /// Caja asignada a este equipo.
+  final String? deviceId;
 
   @override
   Widget build(BuildContext context) {
@@ -275,6 +272,7 @@ class _RegisterTabs extends StatelessWidget {
               register: register,
               current: currents[register.id],
               selected: register.id == selectedId,
+              isDevice: register.id == deviceId,
             ),
             const SizedBox(width: 8),
           ],
@@ -289,11 +287,13 @@ class _RegisterTab extends StatelessWidget {
     required this.register,
     required this.current,
     required this.selected,
+    this.isDevice = false,
   });
 
   final CashRegister register;
   final CashRegisterCurrent? current;
   final bool selected;
+  final bool isDevice;
 
   @override
   Widget build(BuildContext context) {
@@ -319,12 +319,31 @@ class _RegisterTab extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  register.name,
-                  style: AppTypography.labelLg.copyWith(
-                    color: selected ? AppColors.slate900 : Colors.white,
-                    fontWeight: FontWeight.w800,
-                  ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      register.name,
+                      style: AppTypography.labelLg.copyWith(
+                        color: selected ? AppColors.slate900 : Colors.white,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    if (isDevice) ...[
+                      const SizedBox(width: 6),
+                      Tooltip(
+                        message: 'Los cobros de este equipo van aquí',
+                        child: Icon(
+                          Icons.desktop_windows_outlined,
+                          key: Key('register-device-${register.id}'),
+                          size: 14,
+                          color: selected
+                              ? AppColors.brandTealDeep
+                              : AppColors.accentLimeSignal,
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
                 const SizedBox(height: 2),
                 Row(
@@ -367,11 +386,25 @@ class _RegisterStatus extends StatelessWidget {
 
   String get _registerId => current.register.id;
 
-  Future<EmployeeCredentials?> _who(BuildContext context, String action) {
+  /// Cédula y PIN del cajero. Con [reuse], si ya se identificó en este turno
+  /// no se vuelve a pedir; abrir, entregar y cerrar siempre lo piden.
+  Future<EmployeeCredentials?> _who(
+    BuildContext context,
+    String action, {
+    bool reuse = false,
+  }) {
     if (!ensureCanWrite(context)) return Future.value();
+    if (reuse) {
+      final known = context.read<CashRegistersCubit>().identity(_registerId);
+      if (known != null) return Future.value(known);
+    }
     return showPinEntryDialog(
       context,
       title: '$action · ${current.register.name}',
+      message: reuse
+          ? 'Lo pedimos una vez: los pagos e ingresos siguientes de este '
+                'turno no lo vuelven a pedir.'
+          : null,
     );
   }
 
@@ -445,7 +478,7 @@ class _RegisterStatus extends StatelessWidget {
 
   Future<void> _expense(BuildContext context) async {
     final cubit = context.read<CashRegistersCubit>();
-    final who = await _who(context, 'Pago a proveedor');
+    final who = await _who(context, 'Pago a proveedor', reuse: true);
     if (who == null || !context.mounted) return;
     await showExpenseFormDialog(
       context,
@@ -479,6 +512,7 @@ class _RegisterStatus extends StatelessWidget {
     final who = await _who(
       context,
       pickup ? 'Recogida de dinero' : 'Ingreso o retiro',
+      reuse: true,
     );
     if (who == null || !context.mounted) return;
     await showMovementFormDialog(
@@ -516,10 +550,57 @@ class _RegisterStatus extends StatelessWidget {
       minimumSize: const Size(0, 44),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     );
+    final identified = context.select<CashRegistersCubit, String?>(
+      (cubit) => cubit.state.identities[_registerId],
+    );
+    final isDevice = context.select<CashRegistersCubit, bool>(
+      (cubit) => cubit.state.deviceRegisterId == _registerId,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(text, style: light),
+        if (shift != null && canWrite) ...[
+          const SizedBox(height: 8),
+          Row(
+            key: const Key('register-identity'),
+            children: [
+              Icon(
+                identified == null
+                    ? Icons.badge_outlined
+                    : Icons.verified_user_outlined,
+                size: 16,
+                color: identified == null
+                    ? const Color(0xFF94A3B8)
+                    : AppColors.accentLimeSignal,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  identified == null
+                      ? 'Los pagos e ingresos piden tu PIN una sola vez.'
+                      : 'Identificado: $identified · sin pedir PIN en pagos e '
+                            'ingresos',
+                  style: AppTypography.labelSm.copyWith(
+                    color: const Color(0xFFCBD5E1),
+                  ),
+                ),
+              ),
+              if (identified != null)
+                TextButton(
+                  key: const Key('register-identity-clear'),
+                  onPressed: () => context
+                      .read<CashRegistersCubit>()
+                      .forgetIdentity(_registerId),
+                  style: TextButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  child: const Text('Cambiar'),
+                ),
+            ],
+          ),
+        ],
         if (shift != null)
           CashLimitNotice(
             cash: shift.expectedCash,
@@ -581,6 +662,31 @@ class _RegisterStatus extends StatelessWidget {
             ],
           ),
         ],
+        const SizedBox(height: 6),
+        TextButton.icon(
+          key: const Key('register-device-toggle'),
+          onPressed: () => context.read<CashRegistersCubit>().assignToDevice(
+            isDevice ? null : _registerId,
+          ),
+          style: TextButton.styleFrom(
+            foregroundColor: isDevice
+                ? AppColors.accentLimeSignal
+                : const Color(0xFFCBD5E1),
+            alignment: Alignment.centerLeft,
+            visualDensity: VisualDensity.compact,
+          ),
+          icon: Icon(
+            isDevice
+                ? Icons.check_circle_outline_rounded
+                : Icons.desktop_windows_outlined,
+            size: 16,
+          ),
+          label: Text(
+            isDevice
+                ? 'Este equipo cobra en ${current.register.name} · Quitar'
+                : 'Usar ${current.register.name} en este equipo',
+          ),
+        ),
       ],
     );
   }
@@ -1056,118 +1162,17 @@ class _Line extends StatelessWidget {
   }
 }
 
-/// Crear, renombrar y activar/desactivar cajas.
-Future<void> showCashRegistersAdmin(BuildContext context) {
-  if (!ensureCanWrite(context)) return Future.value();
-  return showDialog<void>(
-    context: context,
-    builder: (_) => BlocProvider.value(
-      value: context.read<CashRegistersCubit>(),
-      child: const _RegistersAdminDialog(),
-    ),
-  );
-}
-
-class _RegistersAdminDialog extends StatelessWidget {
-  const _RegistersAdminDialog();
-
-  Future<void> _edit(BuildContext context, [CashRegister? register]) async {
-    final cubit = context.read<CashRegistersCubit>();
-    await showDialog<void>(
-      context: context,
-      builder: (_) => _RegisterNameDialog(
-        initial: register?.name ?? '',
-        title: register == null ? 'Nueva caja' : 'Renombrar caja',
-        onSave: (name) => cubit.saveRegister((id: register?.id, name: name)),
-      ),
-    );
-  }
-
-  Future<void> _toggle(
-    BuildContext context,
-    CashRegister register,
-    bool isActive,
-  ) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final error = await context.read<CashRegistersCubit>().setRegisterActive(
-      register,
-      isActive,
-    );
-    if (error == null) return;
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text(error), backgroundColor: AppColors.statusDue),
-      );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return BlocBuilder<CashRegistersCubit, CashRegistersState>(
-      builder: (context, state) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('Cajas'),
-        content: SizedBox(
-          width: 440,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'Cada caja tiene su pestaña y su propio cuadre. Una caja '
-                'desactivada deja de aparecer, pero su historial se conserva.',
-                style: AppTypography.bodySm.copyWith(color: AppColors.slate600),
-              ),
-              const SizedBox(height: 8),
-              Flexible(
-                child: ListView(
-                  shrinkWrap: true,
-                  children: [
-                    for (final register in state.registers)
-                      ListTile(
-                        key: Key('admin-register-${register.id}'),
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(register.name),
-                        subtitle: Text(
-                          !register.isActive
-                              ? 'Desactivada'
-                              : register.open
-                              ? 'Abierta'
-                              : 'Cerrada',
-                        ),
-                        leading: IconButton(
-                          tooltip: 'Renombrar',
-                          onPressed: () => _edit(context, register),
-                          icon: const Icon(Icons.edit_outlined),
-                        ),
-                        trailing: Switch(
-                          value: register.isActive,
-                          onChanged: (value) =>
-                              _toggle(context, register, value),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton.icon(
-            key: const Key('admin-register-new'),
-            onPressed: () => _edit(context),
-            icon: const Icon(Icons.add_rounded),
-            label: const Text('Nueva caja'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Listo'),
-          ),
-        ],
-      ),
-    );
-  }
-}
+/// Pide el nombre de una caja nueva o el nuevo nombre de una existente.
+Future<void> showRegisterNameDialog(
+  BuildContext context, {
+  required String title,
+  required Future<String?> Function(String name) onSave,
+  String initial = '',
+}) => showDialog<void>(
+  context: context,
+  builder: (_) =>
+      _RegisterNameDialog(initial: initial, title: title, onSave: onSave),
+);
 
 class _RegisterNameDialog extends StatefulWidget {
   const _RegisterNameDialog({

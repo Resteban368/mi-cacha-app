@@ -1,3 +1,4 @@
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -15,6 +16,9 @@ import '../../features/business_notifications/presentation/widgets/notifications
 import '../../features/business_account/presentation/bloc/business_account_bloc.dart';
 import '../../features/business_account/presentation/bloc/change_password_cubit.dart';
 import '../../features/business_account/presentation/pages/business_account_page.dart';
+import '../../features/business_account/presentation/widgets/subscription_notice_widgets.dart';
+import '../../features/business_account/presentation/state/subscription_notice_holder.dart';
+import '../../features/business_account/domain/entities/subscription_notice.dart';
 import '../../features/business_clients/presentation/bloc/business_clients_bloc.dart';
 import '../../features/business_clients/presentation/bloc/business_clients_event.dart';
 import '../../features/business_clients/presentation/pages/business_clients_page.dart';
@@ -36,7 +40,7 @@ import '../../features/business_sales/presentation/bloc/cash_cubit.dart';
 import '../../features/business_sales/presentation/bloc/cash_registers_cubit.dart';
 import '../../features/business_sales/presentation/bloc/employees_cubit.dart';
 import '../../features/business_sales/presentation/bloc/inventory_reports_cubit.dart';
-import '../../features/business_sales/presentation/pages/employees_page.dart';
+import '../../features/business_sales/presentation/pages/cash_registers_admin_page.dart';
 import '../../features/business_sales/presentation/pages/inventory_valuation_page.dart';
 import '../../features/business_sales/presentation/pages/inventory_variation_page.dart';
 import '../../features/business_sales/presentation/bloc/products_cubit.dart';
@@ -75,6 +79,7 @@ import '../media/photo_picker.dart';
 import '../session/business_modules.dart';
 import '../session/session_manager.dart';
 import '../session/write_access.dart';
+import '../../features/business_profile/domain/usecases/get_my_business.dart';
 import '../usecase/usecase.dart';
 import 'app_routes.dart';
 
@@ -137,6 +142,9 @@ DateTime? _dayParam(String? value) {
 
 /// Solo lectura si no hay suscripción o no está activa.
 /// Carga la cuenta: si se puede escribir y, de paso, los módulos activos.
+/// Día en que se mostró por última vez el diálogo de cobro de la suscripción.
+const _noticeShownKey = 'subscription_notice_shown_on';
+
 Future<bool> _loadCanWrite() async {
   final account = await sl<GetBusinessAccount>()(const NoParams());
   final modules = sl<BusinessModules>()
@@ -147,7 +155,18 @@ Future<bool> _loadCanWrite() async {
       const NoParams(),
     ).then((inventory) => modules.updateStockAlerts(inventory.alerts)).ignore();
   }
-  return account.subscription?.isActive ?? false;
+  final subscription = account.subscription;
+  String? businessName;
+  try {
+    businessName = (await sl<GetMyBusiness>()(const NoParams()))?.name;
+  } catch (_) {
+    // El nombre solo adorna el mensaje de WhatsApp.
+  }
+  sl<SubscriptionNoticeHolder>().update(
+    notice: subscription == null ? null : SubscriptionNotice.from(subscription),
+    businessName: businessName,
+  );
+  return subscription?.isActive ?? false;
 }
 
 GoRouter _buildRouter(
@@ -196,15 +215,22 @@ GoRouter _buildRouter(
         child: WriteAccessRefresher(
           writeAccess: sl<WriteAccess>(),
           loadCanWrite: _loadCanWrite,
-          child: NotificationsInboxHost(
-            createCubit: () => sl<NotificationsInboxCubit>(),
-            createPushCubit: () => sl<BusinessNotificationsCubit>(),
-            notificationsChanged: sl<PushRepository>().notificationsChanged,
-            child: BusinessHomeShell(
-              location: state.uri.path,
-              onSignOut: _signOut,
-              setup: sl<BusinessSetupGate>(),
-              child: child,
+          child: SubscriptionNoticeHost(
+            holder: sl<SubscriptionNoticeHolder>(),
+            readLastShown: () =>
+                sl<SharedPreferencesAsync>().getString(_noticeShownKey),
+            writeLastShown: (day) =>
+                sl<SharedPreferencesAsync>().setString(_noticeShownKey, day),
+            child: NotificationsInboxHost(
+              createCubit: () => sl<NotificationsInboxCubit>(),
+              createPushCubit: () => sl<BusinessNotificationsCubit>(),
+              notificationsChanged: sl<PushRepository>().notificationsChanged,
+              child: BusinessHomeShell(
+                location: state.uri.path,
+                onSignOut: _signOut,
+                setup: sl<BusinessSetupGate>(),
+                child: child,
+              ),
             ),
           ),
         ),
@@ -373,14 +399,26 @@ GoRouter _buildRouter(
           ),
         ),
         GoRoute(
-          path: AppRoutes.businessEmployees,
+          path: AppRoutes.businessRegistersAdmin,
           pageBuilder: (_, state) => NoTransitionPage(
             key: state.pageKey,
-            child: BlocProvider(
-              create: (_) => sl<EmployeesCubit>()..load(),
-              child: const EmployeesPage(),
+            child: MultiBlocProvider(
+              providers: [
+                BlocProvider(create: (_) => sl<CashRegistersCubit>()..load()),
+                BlocProvider(create: (_) => sl<EmployeesCubit>()..load()),
+              ],
+              child: CashRegistersAdminPage(
+                initialTab: state.uri.queryParameters['tab'] == 'cajeros'
+                    ? 1
+                    : 0,
+              ),
             ),
           ),
+        ),
+        // Ruta de antes: los cajeros ahora viven en "Cajas y cajeros".
+        GoRoute(
+          path: AppRoutes.businessEmployees,
+          redirect: (_, _) => '${AppRoutes.businessRegistersAdmin}?tab=cajeros',
         ),
         GoRoute(
           path: AppRoutes.businessSuppliers,

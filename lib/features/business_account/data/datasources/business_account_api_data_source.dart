@@ -97,5 +97,7 @@ class BusinessAccountApiDataSource implements BusinessAccountDataSource {
         ? null
         : DateTime.parse(json['graceEndsAt'] as String).toLocal(),
     planExpired: json['planExpired'] as bool? ?? false,
+    trialDaysLeft: (json['trialDaysLeft'] as num?)?.toInt(),
+    trialExpired: json['trialExpired'] as bool? ?? false,
   );
 }

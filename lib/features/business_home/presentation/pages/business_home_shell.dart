@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/session/business_modules.dart';
 import '../../../../core/session/write_access.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../business_account/presentation/state/subscription_notice_holder.dart';
+import '../../../business_account/presentation/widgets/subscription_notice_widgets.dart';
 import '../../../business_setup/domain/entities/setup_progress.dart';
 import '../../../business_setup/presentation/business_setup_gate.dart';
 import '../../../business_setup/presentation/widgets/setup_banner.dart';
@@ -107,7 +109,10 @@ class BusinessHomeShell extends StatelessWidget {
     final banners = [
       if (progress != null && progress.step != SetupStep.done)
         SetupBanner(progress: progress),
-      if (!WriteAccessScope.canWrite(context)) const ReadOnlyBanner(),
+      if (SubscriptionNoticeScope.noticeOf(context) case final notice?)
+        SubscriptionNoticeBanner(notice: notice)
+      else if (!WriteAccessScope.canWrite(context))
+        const ReadOnlyBanner(),
     ];
     final content = banners.isEmpty
         ? section

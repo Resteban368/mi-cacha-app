@@ -62,32 +62,87 @@ Future<bool> _ensureRegister(BuildContext context) async {
     );
     return false;
   }
+  // La caja asignada a este equipo manda: si está abierta, no se pregunta.
+  final device = state.device;
+  if (device != null) {
+    if (open.contains(device)) return true;
+    final other = await showDialog<CashRegister>(
+      context: context,
+      builder: (context) => AlertDialog(
+        key: const Key('registers-device-closed-dialog'),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        icon: Icon(Icons.lock_outline_rounded, color: AppColors.statusDue),
+        title: Text('${device.register.name} está cerrada'),
+        content: Text(
+          'Los cobros de este equipo van a ${device.register.name}. Ábrela '
+          'con el PIN del cajero para cobrar en ella, o cobra en otra caja '
+          'que esté abierta.',
+        ),
+        actions: [
+          for (final current in open)
+            TextButton(
+              key: Key('registers-pick-${current.register.id}'),
+              onPressed: () => Navigator.of(context).pop(current.register),
+              child: Text('Cobrar en ${current.register.name}'),
+            ),
+          FilledButton(
+            key: const Key('registers-device-closed-ok'),
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Entendido'),
+          ),
+        ],
+      ),
+    );
+    if (other == null) return false;
+    cubit.select(other.id);
+    return true;
+  }
   final selected = state.selected;
   final selectedOpen = selected != null && open.contains(selected);
   if (open.length == 1 || selectedOpen) return true;
+  var remember = false;
   final picked = await showDialog<CashRegister>(
     context: context,
-    builder: (context) => SimpleDialog(
-      key: const Key('registers-pick-dialog'),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      title: const Text('¿En qué caja se cobra?'),
-      children: [
-        for (final current in open)
-          SimpleDialogOption(
-            key: Key('registers-pick-${current.register.id}'),
-            onPressed: () => Navigator.of(context).pop(current.register),
-            child: Text(
-              current.activeShift == null
-                  ? '${current.register.name} · esperando relevo'
-                  : '${current.register.name} · '
-                        '${current.activeShift!.employeeName}',
-            ),
+    builder: (context) => StatefulBuilder(
+      builder: (context, setState) => AlertDialog(
+        key: const Key('registers-pick-dialog'),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text('¿En qué caja se cobra?'),
+        content: SizedBox(
+          width: 360,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final current in open)
+                ListTile(
+                  key: Key('registers-pick-${current.register.id}'),
+                  contentPadding: EdgeInsets.zero,
+                  onTap: () => Navigator.of(context).pop(current.register),
+                  title: Text(current.register.name),
+                  subtitle: Text(
+                    current.activeShift == null
+                        ? 'Esperando relevo'
+                        : current.activeShift!.employeeName,
+                  ),
+                ),
+              CheckboxListTile(
+                key: const Key('registers-pick-remember'),
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                value: remember,
+                onChanged: (v) => setState(() => remember = v ?? false),
+                title: const Text('Usar siempre esta caja en este equipo'),
+              ),
+            ],
           ),
-      ],
+        ),
+      ),
     ),
   );
   if (picked == null) return false;
   cubit.select(picked.id);
+  if (remember) await cubit.assignToDevice(picked.id);
   return true;
 }
 
@@ -283,9 +338,11 @@ class SalesPage extends StatelessWidget {
             builder: (context, usesRegisters) => usesRegisters
                 ? const CashRegistersPanel()
                 : CashBanner(
-                    onManageRegisters: () => showCashRegistersAdmin(context),
-                    onManageEmployees: () =>
-                        context.go(AppRoutes.businessEmployees),
+                    onManageRegisters: () =>
+                        context.go(AppRoutes.businessRegistersAdmin),
+                    onManageEmployees: () => context.go(
+                      '${AppRoutes.businessRegistersAdmin}?tab=cajeros',
+                    ),
                   ),
           ),
           const SizedBox(height: 16),

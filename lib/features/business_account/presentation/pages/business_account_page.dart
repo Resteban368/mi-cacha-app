@@ -173,7 +173,7 @@ class _AccountContent extends StatelessWidget {
         ),
         null => () => _comingSoon(context, 'Cambiar contraseña'),
       },
-      onSupport: () => _comingSoon(context, 'Soporte por WhatsApp'),
+      onSupport: () => openSupportChat(context, businessName: venue?.name),
       onLogout: () => confirmBusinessLogout(context, signOut: onSignOut),
       // Solo si la app provee el modo de apariencia (no en algunos tests).
       appearance: _hasAppearance(context) ? const AppearanceSettingRow() : null,

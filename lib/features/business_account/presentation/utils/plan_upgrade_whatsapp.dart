@@ -74,6 +74,59 @@ Future<void> openSalesModuleRequest(
   opener,
 );
 
+/// Chat con soporte de Mi Cancha para pedir ayuda.
+Uri supportWhatsAppUri({String? businessName}) {
+  final name = businessName?.trim();
+  final text = name == null || name.isEmpty
+      ? 'Hola, necesito ayuda con Mi Cancha.'
+      : 'Hola, soy el administrador de $name y necesito ayuda con Mi Cancha.';
+  return ContactLauncher.whatsAppChat(planSalesWhatsApp, text: text)!;
+}
+
+/// Abre el chat de soporte por WhatsApp.
+Future<void> openSupportChat(
+  BuildContext context, {
+  String? businessName,
+  UrlOpener? opener,
+}) => _openSalesChat(
+  context,
+  supportWhatsAppUri(businessName: businessName),
+  opener,
+);
+
+/// Chat con ventas para renovar o pagar la suscripción.
+Uri renewalWhatsAppUri({
+  required String planName,
+  required bool isTrial,
+  String? businessName,
+}) {
+  final name = businessName?.trim();
+  final who = name == null || name.isEmpty
+      ? 'Hola, soy el administrador de mi negocio'
+      : 'Hola, soy el administrador de $name';
+  final text = isTrial
+      ? '$who y quiero comprar un plan para seguir usando Mi Cancha.'
+      : '$who y quiero renovar mi plan $planName.';
+  return ContactLauncher.whatsAppChat(planSalesWhatsApp, text: text)!;
+}
+
+/// Abre el chat para renovar la suscripción.
+Future<void> openRenewalRequest(
+  BuildContext context, {
+  required String planName,
+  required bool isTrial,
+  String? businessName,
+  UrlOpener? opener,
+}) => _openSalesChat(
+  context,
+  renewalWhatsAppUri(
+    planName: planName,
+    isTrial: isTrial,
+    businessName: businessName,
+  ),
+  opener,
+);
+
 /// Abre el chat con ventas; si no se puede, deja el número a la vista.
 Future<void> _openSalesChat(
   BuildContext context,

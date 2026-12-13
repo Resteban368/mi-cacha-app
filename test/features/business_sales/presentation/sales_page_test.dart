@@ -17,6 +17,7 @@ import 'package:mi_cancha/features/business_sales/domain/entities/cash_session.d
 import 'package:mi_cancha/features/business_sales/domain/entities/cash_register.dart';
 import 'package:mi_cancha/features/business_sales/domain/entities/cash_shift.dart';
 import 'package:mi_cancha/features/business_sales/domain/entities/sale.dart';
+import 'package:mi_cancha/core/session/shift_identities.dart';
 import 'package:mi_cancha/features/business_sales/domain/repositories/cash_registers_repository.dart';
 import 'package:mi_cancha/features/business_sales/domain/usecases/cash_registers_usecases.dart';
 import 'package:mi_cancha/features/business_sales/domain/usecases/cash_usecases.dart';
@@ -55,6 +56,7 @@ class _MockLimits extends Mock implements CashLimitRepository {}
 CashRegistersCubit _registersCubit(
   CashRegistersRepository repository, [
   ActiveCashRegister? active,
+  ShiftIdentities? identities,
 ]) => CashRegistersCubit(
   getRegisters: GetCashRegisters(repository),
   getCurrent: GetCashRegisterCurrent(repository),
@@ -68,6 +70,7 @@ CashRegistersCubit _registersCubit(
   addMovement: AddShiftMovement(repository),
   voidMovement: VoidShiftMovement(repository),
   activeRegister: active ?? ActiveCashRegister(),
+  identities: identities,
 );
 
 CashShift _shift(String registerId, String name, String employee) => CashShift(
@@ -197,8 +200,10 @@ void main() {
   late _MockSaveSupplier saveSupplier;
   late _MockAddMovement addMovement;
   late _MockRegisters registers;
+  late ShiftIdentities shiftIdentities;
 
   setUp(() {
+    shiftIdentities = ShiftIdentities();
     registers = _MockRegisters();
     when(() => registers.registers()).thenAnswer((_) async => const []);
     addMovement = _MockAddMovement();
@@ -265,7 +270,10 @@ void main() {
                     addMovement: addMovement,
                   )..load(),
                 ),
-                BlocProvider(create: (_) => _registersCubit(registers)..load()),
+                BlocProvider(
+                  create: (_) =>
+                      _registersCubit(registers, null, shiftIdentities)..load(),
+                ),
                 if (limit != null)
                   BlocProvider(
                     create: (_) {
@@ -761,10 +769,7 @@ void main() {
       await tester.tap(find.byKey(const Key('cash-more')));
       await tester.pumpAndSettle();
       expect(find.text('Cajeros'), findsOneWidget);
-      await tester.tap(find.text('Crear cajas con cajero'));
-      await tester.pumpAndSettle();
-      expect(find.text('Cajas'), findsOneWidget);
-      expect(find.byKey(const Key('admin-register-new')), findsOneWidget);
+      expect(find.text('Crear cajas con cajero'), findsOneWidget);
     });
 
     for (final size in const [Size(390, 2400), Size(1440, 2000)]) {
@@ -893,6 +898,105 @@ void main() {
       expect(find.byKey(const Key('registers-pick-dialog')), findsOneWidget);
       expect(find.byKey(const Key('registers-pick-reg-1')), findsOneWidget);
       expect(find.byKey(const Key('registers-pick-reg-3')), findsOneWidget);
+    });
+
+    testWidgets('identificado: los pagos no piden el PIN otra vez', (
+      tester,
+    ) async {
+      stubRegisters({caja1: _shift('reg-1', 'Caja 1', 'Carlos')});
+      shiftIdentities.remember('reg-1', (
+        documentId: '1234567',
+        pin: '2468',
+      ), name: 'Carlos');
+      await pump(tester, const Size(1440, 2000));
+      expect(find.byKey(const Key('register-identity-clear')), findsOneWidget);
+      expect(find.textContaining('Identificado: Carlos'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('register-movement')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('movement-actor-cashier')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('pin-dialog')), findsNothing);
+      expect(find.byKey(const Key('movement-type-INGRESO')), findsOneWidget);
+    });
+
+    testWidgets('sin identificar pide el PIN, y "Cambiar" lo vuelve a pedir', (
+      tester,
+    ) async {
+      stubRegisters({caja1: _shift('reg-1', 'Caja 1', 'Carlos')});
+      shiftIdentities.remember('reg-1', (
+        documentId: '1234567',
+        pin: '2468',
+      ), name: 'Carlos');
+      await pump(tester, const Size(1440, 2000));
+      await tester.tap(find.byKey(const Key('register-identity-clear')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('register-identity-clear')), findsNothing);
+
+      await tester.tap(find.byKey(const Key('register-movement')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('movement-actor-cashier')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('pin-dialog')), findsOneWidget);
+      expect(find.textContaining('Lo pedimos una vez'), findsOneWidget);
+    });
+
+    testWidgets('entregar el turno siempre pide el PIN', (tester) async {
+      stubRegisters({caja1: _shift('reg-1', 'Caja 1', 'Carlos')});
+      shiftIdentities.remember('reg-1', (
+        documentId: '1234567',
+        pin: '2468',
+      ), name: 'Carlos');
+      await pump(tester, const Size(1440, 2000));
+      await tester.tap(find.byKey(const Key('register-handover')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('pin-dialog')), findsOneWidget);
+    });
+
+    testWidgets('la caja de este equipo cerrada: avisa en vez de preguntar', (
+      tester,
+    ) async {
+      stubRegisters({
+        barra: null,
+        caja1: _shift('reg-1', 'Caja 1', 'Carlos'),
+        terraza: _shift('reg-3', 'Terraza', 'Ana'),
+      });
+      await pump(tester, const Size(1440, 2000));
+      final cubit = tester
+          .element(find.byKey(const Key('registers-panel')))
+          .read<CashRegistersCubit>();
+      await cubit.assignToDevice('reg-2');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('register-device-reg-2')), findsOneWidget);
+
+      await tester.tap(find.byType(AppAddFab));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('registers-device-closed-dialog')),
+        findsOneWidget,
+      );
+      expect(find.text('Barra está cerrada'), findsOneWidget);
+      expect(find.byKey(const Key('registers-pick-dialog')), findsNothing);
+      // Puede cobrar en otra abierta.
+      expect(find.byKey(const Key('registers-pick-reg-1')), findsOneWidget);
+    });
+
+    testWidgets('el botón de la franja asigna la caja a este equipo', (
+      tester,
+    ) async {
+      stubRegisters({caja1: _shift('reg-1', 'Caja 1', 'Carlos')});
+      await pump(tester, const Size(1440, 2000));
+      expect(find.byKey(const Key('register-device-reg-1')), findsNothing);
+      await tester.tap(find.byKey(const Key('register-device-toggle')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('register-device-reg-1')), findsOneWidget);
+      expect(
+        find.textContaining('Este equipo cobra en Caja 1'),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const Key('register-device-toggle')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('register-device-reg-1')), findsNothing);
     });
   });
 }

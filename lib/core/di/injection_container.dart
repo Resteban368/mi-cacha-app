@@ -20,6 +20,7 @@ import '../appearance/appearance_cubit.dart';
 import '../appearance/appearance_storage.dart';
 import '../catalogs/domain/usecases/geography_usecases.dart';
 import '../catalogs/domain/usecases/get_catalogs.dart';
+import '../../features/business_account/presentation/state/subscription_notice_holder.dart';
 import '../../features/business_account/data/datasources/business_account_api_data_source.dart';
 import '../../features/business_account/data/datasources/business_account_data_source.dart';
 import '../../features/business_account/data/repositories/business_account_repository_impl.dart';
@@ -94,6 +95,8 @@ import '../../features/business_sales/presentation/bloc/cash_registers_cubit.dar
 import '../../features/business_sales/presentation/bloc/employees_cubit.dart';
 import '../../features/business_sales/presentation/bloc/inventory_reports_cubit.dart';
 import '../session/active_cash_register.dart';
+import '../session/device_cash_register.dart';
+import '../session/shift_identities.dart';
 import '../../features/business_sales/presentation/bloc/products_cubit.dart';
 import '../../features/business_coupons/data/datasources/coupons_api_data_source.dart';
 import '../../features/business_coupons/domain/repositories/coupon_repository.dart';
@@ -166,6 +169,8 @@ Future<void> initDependencies() async {
     ..registerLazySingleton<SessionStorage>(() => SecureSessionStorage(sl()))
     ..registerLazySingleton(() => SessionManager(sl()))
     ..registerLazySingleton(() => ActiveCashRegister(sl()))
+    ..registerLazySingleton(() => ShiftIdentities(sl()))
+    ..registerLazySingleton(() => DeviceCashRegister(sl()))
     ..registerLazySingleton(WriteAccess.new)
     ..registerLazySingleton(BusinessModules.new)
     ..registerLazySingleton<Dio>(() => buildApiClient(sl(), sl()));
@@ -410,6 +415,8 @@ void _initBusinessSales() {
         addMovement: sl(),
         voidMovement: sl(),
         activeRegister: sl(),
+        identities: sl(),
+        deviceRegister: sl(),
         getSuppliers: sl(),
         saveSupplier: sl(),
       ),
@@ -568,6 +575,7 @@ void _initBusinessAccount() {
     ..registerLazySingleton<BusinessAccountRepository>(
       () => BusinessAccountRepositoryImpl(sl()),
     )
+    ..registerLazySingleton(SubscriptionNoticeHolder.new)
     ..registerLazySingleton(() => GetBusinessAccount(sl()))
     ..registerLazySingleton(() => ChangePassword(sl()))
     ..registerFactory(

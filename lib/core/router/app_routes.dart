@@ -33,6 +33,9 @@ abstract final class AppRoutes {
   static const businessInventoryValuation = '/negocio/inventario/valoracion';
   static const businessInventoryVariation = '/negocio/inventario/variacion';
   static const businessEmployees = '/negocio/ventas/cajeros';
+
+  /// Cajas y cajeros en un solo lugar (`?tab=cajeros` abre los cajeros).
+  static const businessRegistersAdmin = '/negocio/ventas/cajas';
   static const businessCoupons = '/negocio/cupones';
   static const businessCouponDetail = '/negocio/cupones/:id';
   static String businessCouponDetailPath(String id) => '/negocio/cupones/$id';
