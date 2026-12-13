@@ -54,7 +54,7 @@ final class SaleCartState extends Equatable {
   /// En un consumo de reserva: cobrarlo ya en vez de sumarlo al saldo.
   final bool chargeNow;
 
-  /// Búsqueda por nombre y filtro por categoría de la cuadrícula.
+  /// Búsqueda por nombre o código y filtro por categoría de la cuadrícula.
   final String query;
   final ProductCategory? category;
   final String note;
@@ -84,7 +84,9 @@ final class SaleCartState extends Equatable {
     return [
       for (final p in products)
         if ((category == null || p.category == category) &&
-            (text.isEmpty || p.name.toLowerCase().contains(text)))
+            (text.isEmpty ||
+                p.name.toLowerCase().contains(text) ||
+                (p.code?.toLowerCase().contains(text) ?? false)))
           p,
     ];
   }

@@ -452,7 +452,7 @@ class _Toolbar extends StatelessWidget {
       textInputAction: TextInputAction.search,
       decoration: InputDecoration(
         isDense: true,
-        hintText: 'Buscar bebida, snack o alquiler…',
+        hintText: 'Buscar por nombre o código…',
         prefixIcon: Icon(Icons.search_rounded, color: AppColors.slate400),
         filled: true,
         fillColor: AppColors.slate50,

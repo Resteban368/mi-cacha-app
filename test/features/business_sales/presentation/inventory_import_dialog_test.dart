@@ -116,8 +116,12 @@ void main() {
 
     await tapKey(tester, 'import-choose');
     expect(find.byKey(const Key('import-ok')), findsOneWidget);
-    expect(find.text('HIE-5 · Hielo'), findsOneWidget);
-    expect(find.text('12,5 kg'), findsOneWidget);
+    expect(find.text('HIE-5'), findsOneWidget);
+    expect(find.text('Hielo'), findsOneWidget);
+    expect(find.text('Otro'), findsOneWidget);
+    expect(find.text('12,5'), findsOneWidget);
+    expect(find.text('1–1 de 1'), findsOneWidget);
+    expect(find.byKey(const Key('import-next')), findsNothing);
     expect(find.text('Cargar 1 producto'), findsOneWidget);
     verifyNever(() => repository.commitImport(any()));
 
@@ -133,7 +137,7 @@ void main() {
 
     await tapKey(tester, 'import-choose');
     expect(find.byKey(const Key('import-errors')), findsOneWidget);
-    expect(find.textContaining('Fila 3 · Nombre'), findsOneWidget);
+    expect(find.text('Nombre'), findsOneWidget);
     expect(find.textContaining('Ya tienes un producto'), findsOneWidget);
     expect(find.byKey(const Key('import-confirm')), findsNothing);
     verifyNever(() => repository.commitImport(any()));
@@ -200,5 +204,50 @@ void main() {
     await tapKey(tester, 'import-confirm');
     expect(find.byKey(const Key('import-error')), findsOneWidget);
     expect(find.byKey(const Key('import-confirm')), findsOneWidget);
+  });
+
+  testWidgets('con muchos productos los pagina de 10 en 10', (tester) async {
+    final many = InventoryImportPreview(
+      totalRows: 23,
+      items: [
+        for (var i = 1; i <= 23; i++)
+          ImportItem(
+            row: i + 1,
+            code: 'P-${i.toString().padLeft(4, '0')}',
+            name: 'Producto $i',
+            unit: 'und',
+            price: 1000,
+          ),
+      ],
+      errors: const [],
+      errorCount: 0,
+      withStock: 0,
+      totalCost: 0,
+    );
+    when(() => repository.previewImport(any())).thenAnswer((_) async => many);
+    tester.view.physicalSize = const Size(1000, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await open(tester);
+    await tapKey(tester, 'import-choose');
+
+    expect(find.text('1–10 de 23'), findsOneWidget);
+    expect(find.text('Producto 10'), findsOneWidget);
+    expect(find.text('Producto 11'), findsNothing);
+    expect(find.text('Página 1 de 3'), findsOneWidget);
+
+    await tapKey(tester, 'import-next');
+    await tapKey(tester, 'import-next');
+    expect(find.text('21–23 de 23'), findsOneWidget);
+    expect(find.text('Producto 23'), findsOneWidget);
+    expect(find.text('Producto 20'), findsNothing);
+    expect(
+      tester.widget<IconButton>(find.byKey(const Key('import-next'))).onPressed,
+      isNull,
+    );
+
+    await tapKey(tester, 'import-prev');
+    expect(find.text('11–20 de 23'), findsOneWidget);
+    expect(find.text('Cargar 23 productos'), findsOneWidget);
   });
 }

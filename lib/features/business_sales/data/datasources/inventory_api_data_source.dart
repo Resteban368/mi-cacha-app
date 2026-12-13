@@ -263,6 +263,7 @@ class InventoryApiDataSource implements InventoryRepository {
           row: _int((item as Map<String, dynamic>)['row']),
           code: item['code'] as String? ?? '',
           name: item['name'] as String? ?? '',
+          category: ProductCategory.fromApi(item['category'] as String?),
           unit: item['unit'] as String? ?? '',
           price: _int(item['price']),
           cost: item['cost'] == null ? null : _int(item['cost']),

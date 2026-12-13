@@ -129,33 +129,13 @@ class ProductsPage extends StatelessWidget {
                         ),
                       ),
                     ),
-                    ProductsLoad.ready => ListView.separated(
-                      padding: EdgeInsets.fromLTRB(
-                        16,
-                        16,
-                        16,
-                        bottomInset + 96,
-                      ),
-                      itemCount: state.products.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 8),
-                      itemBuilder: (context, i) {
-                        final product = state.products[i];
-                        return Center(
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 760),
-                            child: _ProductTile(
-                              product: product,
-                              onEdit: canWrite
-                                  ? () => _edit(context, product)
-                                  : null,
-                              onToggle: canWrite
-                                  ? (active) =>
-                                        _toggle(context, product, active)
-                                  : null,
-                            ),
-                          ),
-                        );
-                      },
+                    ProductsLoad.ready => _ProductsView(
+                      products: state.products,
+                      bottomInset: bottomInset,
+                      onEdit: canWrite ? (p) => _edit(context, p) : null,
+                      onToggle: canWrite
+                          ? (p, active) => _toggle(context, p, active)
+                          : null,
                     ),
                   },
                 ),
@@ -173,6 +153,282 @@ class ProductsPage extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// Filas por página de la tabla de productos.
+const productsPageSize = 15;
+
+/// Buscador + lista de productos: tabla en pantallas anchas, tarjetas en
+/// angostas. Pagina para no pintar cientos de filas de golpe.
+class _ProductsView extends StatefulWidget {
+  const _ProductsView({
+    required this.products,
+    required this.bottomInset,
+    this.onEdit,
+    this.onToggle,
+  });
+
+  final List<Product> products;
+  final double bottomInset;
+  final void Function(Product product)? onEdit;
+  final void Function(Product product, bool active)? onToggle;
+
+  @override
+  State<_ProductsView> createState() => _ProductsViewState();
+}
+
+class _ProductsViewState extends State<_ProductsView> {
+  String _query = '';
+  int _page = 0;
+
+  List<Product> get _filtered {
+    final text = _query.trim().toLowerCase();
+    if (text.isEmpty) return widget.products;
+    return [
+      for (final p in widget.products)
+        if (p.name.toLowerCase().contains(text) ||
+            (p.code?.toLowerCase().contains(text) ?? false) ||
+            p.category.label.toLowerCase().contains(text))
+          p,
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final filtered = _filtered;
+    final pages = filtered.isEmpty
+        ? 1
+        : (filtered.length / productsPageSize).ceil();
+    final page = _page.clamp(0, pages - 1);
+    final start = page * productsPageSize;
+    final shown = filtered.skip(start).take(productsPageSize).toList();
+    final wide = MediaQuery.sizeOf(context).width >= 760;
+    return ListView(
+      padding: EdgeInsets.fromLTRB(16, 16, 16, widget.bottomInset + 96),
+      children: [
+        Center(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: wide ? 1100 : 760),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextField(
+                  key: const Key('products-search'),
+                  onChanged: (v) => setState(() {
+                    _query = v;
+                    _page = 0;
+                  }),
+                  decoration: InputDecoration(
+                    hintText: 'Buscar por nombre, código o categoría…',
+                    prefixIcon: const Icon(Icons.search_rounded),
+                    isDense: true,
+                    filled: true,
+                    fillColor: AppColors.surfaceContainerLowest,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide(color: AppColors.slate200),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                if (filtered.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.all(32),
+                    child: Text(
+                      'Ningún producto coincide con la búsqueda.',
+                      key: const Key('products-no-match'),
+                      textAlign: TextAlign.center,
+                      style: AppTypography.bodyMd.copyWith(
+                        color: AppColors.slate600,
+                      ),
+                    ),
+                  )
+                else if (wide)
+                  _ProductsTable(
+                    products: shown,
+                    onEdit: widget.onEdit,
+                    onToggle: widget.onToggle,
+                  )
+                else
+                  for (final product in shown)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: _ProductTile(
+                        product: product,
+                        onEdit: widget.onEdit == null
+                            ? null
+                            : () => widget.onEdit!(product),
+                        onToggle: widget.onToggle == null
+                            ? null
+                            : (active) => widget.onToggle!(product, active),
+                      ),
+                    ),
+                if (filtered.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Row(
+                      children: [
+                        Text(
+                          '${start + 1}–${start + shown.length} de '
+                          '${filtered.length}',
+                          key: const Key('products-range'),
+                          style: AppTypography.bodySm.copyWith(
+                            color: AppColors.slate500,
+                          ),
+                        ),
+                        const Spacer(),
+                        if (pages > 1) ...[
+                          IconButton(
+                            key: const Key('products-prev'),
+                            tooltip: 'Anterior',
+                            onPressed: page > 0
+                                ? () => setState(() => _page = page - 1)
+                                : null,
+                            icon: const Icon(Icons.chevron_left_rounded),
+                          ),
+                          Text(
+                            'Página ${page + 1} de $pages',
+                            style: AppTypography.bodySm.copyWith(
+                              color: AppColors.slate500,
+                            ),
+                          ),
+                          IconButton(
+                            key: const Key('products-next'),
+                            tooltip: 'Siguiente',
+                            onPressed: page < pages - 1
+                                ? () => setState(() => _page = page + 1)
+                                : null,
+                            icon: const Icon(Icons.chevron_right_rounded),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ProductsTable extends StatelessWidget {
+  const _ProductsTable({required this.products, this.onEdit, this.onToggle});
+
+  final List<Product> products;
+  final void Function(Product product)? onEdit;
+  final void Function(Product product, bool active)? onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final head = AppTypography.bodySm.copyWith(
+      fontWeight: FontWeight.w800,
+      color: AppColors.slate500,
+    );
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: AppColors.surfaceContainerLowest,
+        border: Border.all(color: AppColors.slate200),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 1000),
+            child: DataTable(
+              showCheckboxColumn: false,
+              headingRowHeight: 40,
+              dataRowMinHeight: 52,
+              dataRowMaxHeight: 52,
+              columnSpacing: 24,
+              columns: [
+                DataColumn(label: Text('Código', style: head)),
+                DataColumn(label: Text('Producto', style: head)),
+                DataColumn(label: Text('Categoría', style: head)),
+                DataColumn(label: Text('Unidad', style: head)),
+                DataColumn(label: Text('Precio', style: head), numeric: true),
+                DataColumn(label: Text('Activo', style: head)),
+                DataColumn(label: Text('', style: head)),
+              ],
+              rows: [
+                for (final p in products)
+                  DataRow(
+                    onSelectChanged: onEdit == null ? null : (_) => onEdit!(p),
+                    cells: [
+                      DataCell(
+                        Text(p.code ?? '—', style: AppTypography.bodySm),
+                      ),
+                      DataCell(
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              p.category.icon,
+                              size: 18,
+                              color: p.isActive
+                                  ? p.category.color
+                                  : AppColors.slate400,
+                            ),
+                            const SizedBox(width: 8),
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 280),
+                              child: Text(
+                                p.name,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTypography.bodySm.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  color: p.isActive
+                                      ? AppColors.onSurface
+                                      : AppColors.slate400,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      DataCell(
+                        Text(p.category.label, style: AppTypography.bodySm),
+                      ),
+                      DataCell(
+                        Text(p.unit.abbreviation, style: AppTypography.bodySm),
+                      ),
+                      DataCell(
+                        Text(
+                          AppFormatters.cop(p.price),
+                          style: AppTypography.bodySm.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      DataCell(
+                        Switch(
+                          key: Key('product-active-${p.id}'),
+                          value: p.isActive,
+                          onChanged: onToggle == null
+                              ? null
+                              : (active) => onToggle!(p, active),
+                        ),
+                      ),
+                      DataCell(
+                        IconButton(
+                          key: Key('product-edit-${p.id}'),
+                          tooltip: 'Editar producto',
+                          onPressed: onEdit == null ? null : () => onEdit!(p),
+                          icon: const Icon(Icons.edit_rounded, size: 20),
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -240,6 +496,13 @@ class _ProductTile extends StatelessWidget {
                   ],
                 ),
               ),
+              if (onEdit != null)
+                IconButton(
+                  key: Key('product-edit-${product.id}'),
+                  tooltip: 'Editar producto',
+                  onPressed: onEdit,
+                  icon: const Icon(Icons.edit_rounded, size: 20),
+                ),
               Tooltip(
                 message: active ? 'Dejar de vender' : 'Volver a vender',
                 child: Switch(

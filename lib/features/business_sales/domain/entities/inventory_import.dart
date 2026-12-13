@@ -2,6 +2,8 @@ import 'dart:typed_data';
 
 import 'package:equatable/equatable.dart';
 
+import 'product.dart';
+
 /// Excel elegido por el usuario para cargar productos nuevos.
 class InventoryImportFile extends Equatable {
   const InventoryImportFile({required this.name, required this.bytes});
@@ -21,6 +23,7 @@ class ImportItem extends Equatable {
     required this.name,
     required this.unit,
     required this.price,
+    this.category = ProductCategory.otro,
     this.cost,
     this.quantity,
     this.minStock,
@@ -30,6 +33,7 @@ class ImportItem extends Equatable {
   final int row;
   final String code;
   final String name;
+  final ProductCategory category;
 
   /// Abreviatura de la unidad (und, kg…).
   final String unit;
@@ -45,6 +49,7 @@ class ImportItem extends Equatable {
     row,
     code,
     name,
+    category,
     unit,
     price,
     cost,

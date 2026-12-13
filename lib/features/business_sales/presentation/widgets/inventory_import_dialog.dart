@@ -120,7 +120,9 @@ class _InventoryImportDialogState extends State<InventoryImportDialog> {
         title: const Text('Cargar productos desde Excel'),
         scrollable: true,
         content: SizedBox(
-          width: 460,
+          width: preview == null && !done
+              ? 460
+              : (MediaQuery.sizeOf(context).width - 96).clamp(300.0, 920.0),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -251,8 +253,6 @@ class _Review extends StatelessWidget {
   final InventoryImportPreview preview;
   final InventoryImportFile file;
 
-  static const _shown = 8;
-
   @override
   Widget build(BuildContext context) {
     final ok = preview.valid;
@@ -310,39 +310,16 @@ class _Review extends StatelessWidget {
             style: AppTypography.bodySm.copyWith(color: AppColors.slate500),
           ),
           const SizedBox(height: 8),
-          for (final item in preview.items.take(_shown)) _ItemRow(item: item),
-          if (preview.items.length > _shown)
+          _ItemsTable(items: preview.items),
+        ] else ...[
+          if (preview.errors.isNotEmpty) _ErrorsTable(errors: preview.errors),
+          if (preview.errorCount > preview.errors.length)
             Padding(
-              padding: const EdgeInsets.only(top: 4),
+              padding: const EdgeInsets.only(top: 6),
               child: Text(
-                'y ${preview.items.length - _shown} más…',
+                'y ${preview.errorCount - preview.errors.length} errores más…',
                 style: AppTypography.bodySm.copyWith(color: AppColors.slate500),
               ),
-            ),
-        ] else ...[
-          for (final issue in preview.errors)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Text.rich(
-                TextSpan(
-                  children: [
-                    TextSpan(
-                      text: issue.row == 0
-                          ? 'Archivo: '
-                          : 'Fila ${issue.row}'
-                                '${issue.column == null ? '' : ' · ${issue.column}'}: ',
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                    TextSpan(text: issue.message),
-                  ],
-                ),
-                style: AppTypography.bodySm,
-              ),
-            ),
-          if (preview.errorCount > preview.errors.length)
-            Text(
-              'y ${preview.errorCount - preview.errors.length} errores más…',
-              style: AppTypography.bodySm.copyWith(color: AppColors.slate500),
             ),
         ],
       ],
@@ -350,33 +327,233 @@ class _Review extends StatelessWidget {
   }
 }
 
-class _ItemRow extends StatelessWidget {
-  const _ItemRow({required this.item});
+/// Filas por página en la vista previa.
+const importPageSize = 10;
 
-  final ImportItem item;
+/// Tabla paginada de los productos que se crearían.
+class _ItemsTable extends StatefulWidget {
+  const _ItemsTable({required this.items});
+
+  final List<ImportItem> items;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 3),
-    child: Row(
-      children: [
-        Expanded(
-          child: Text(
-            '${item.code} · ${item.name}',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTypography.bodySm.copyWith(fontWeight: FontWeight.w600),
+  State<_ItemsTable> createState() => _ItemsTableState();
+}
+
+class _ItemsTableState extends State<_ItemsTable> {
+  int _page = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final items = widget.items;
+    final pages = (items.length / importPageSize).ceil();
+    final page = _page.clamp(0, pages - 1);
+    final start = page * importPageSize;
+    final shown = items.skip(start).take(importPageSize).toList();
+    final head = AppTypography.bodySm.copyWith(
+      fontWeight: FontWeight.w800,
+      color: AppColors.slate500,
+    );
+    final cell = AppTypography.bodySm;
+    String money(int? v) => v == null ? '—' : AppFormatters.cop(v);
+    String qty(double? v) => v == null ? '—' : AppFormatters.qty(v);
+    return _Paged(
+      key: const Key('import-items'),
+      from: start + 1,
+      to: start + shown.length,
+      total: items.length,
+      page: page,
+      pages: pages,
+      onPage: (p) => setState(() => _page = p),
+      table: DataTable(
+        headingRowHeight: 36,
+        dataRowMinHeight: 38,
+        dataRowMaxHeight: 38,
+        columnSpacing: 20,
+        horizontalMargin: 8,
+        columns: [
+          DataColumn(label: Text('Fila', style: head), numeric: true),
+          DataColumn(label: Text('Código', style: head)),
+          DataColumn(label: Text('Producto', style: head)),
+          DataColumn(label: Text('Categoría', style: head)),
+          DataColumn(label: Text('Unidad', style: head)),
+          DataColumn(label: Text('Precio', style: head), numeric: true),
+          DataColumn(label: Text('Costo', style: head), numeric: true),
+          DataColumn(label: Text('Cantidad', style: head), numeric: true),
+          DataColumn(label: Text('Mínimo', style: head), numeric: true),
+        ],
+        rows: [
+          for (final item in shown)
+            DataRow(
+              cells: [
+                DataCell(Text('${item.row}', style: cell)),
+                DataCell(Text(item.code, style: cell)),
+                DataCell(
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 220),
+                    child: Text(
+                      item.name,
+                      overflow: TextOverflow.ellipsis,
+                      style: cell.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ),
+                DataCell(Text(item.category.label, style: cell)),
+                DataCell(Text(item.unit, style: cell)),
+                DataCell(Text(money(item.price), style: cell)),
+                DataCell(Text(money(item.cost), style: cell)),
+                DataCell(Text(qty(item.quantity), style: cell)),
+                DataCell(Text(qty(item.minStock), style: cell)),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Tabla paginada de los errores del archivo.
+class _ErrorsTable extends StatefulWidget {
+  const _ErrorsTable({required this.errors});
+
+  final List<ImportIssue> errors;
+
+  @override
+  State<_ErrorsTable> createState() => _ErrorsTableState();
+}
+
+class _ErrorsTableState extends State<_ErrorsTable> {
+  int _page = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final errors = widget.errors;
+    final pages = (errors.length / importPageSize).ceil();
+    final page = _page.clamp(0, pages - 1);
+    final start = page * importPageSize;
+    final shown = errors.skip(start).take(importPageSize).toList();
+    final head = AppTypography.bodySm.copyWith(
+      fontWeight: FontWeight.w800,
+      color: AppColors.slate500,
+    );
+    return _Paged(
+      key: const Key('import-errors-table'),
+      from: start + 1,
+      to: start + shown.length,
+      total: errors.length,
+      page: page,
+      pages: pages,
+      onPage: (p) => setState(() => _page = p),
+      table: DataTable(
+        headingRowHeight: 36,
+        dataRowMinHeight: 38,
+        dataRowMaxHeight: 64,
+        columnSpacing: 20,
+        horizontalMargin: 8,
+        columns: [
+          DataColumn(label: Text('Fila', style: head), numeric: true),
+          DataColumn(label: Text('Columna', style: head)),
+          DataColumn(label: Text('Qué corregir', style: head)),
+        ],
+        rows: [
+          for (final e in shown)
+            DataRow(
+              cells: [
+                DataCell(
+                  Text(
+                    e.row == 0 ? '—' : '${e.row}',
+                    style: AppTypography.bodySm,
+                  ),
+                ),
+                DataCell(Text(e.column ?? '—', style: AppTypography.bodySm)),
+                DataCell(
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 360),
+                    child: Text(
+                      e.message,
+                      style: AppTypography.bodySm.copyWith(
+                        color: AppColors.statusDue,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Tabla con desplazamiento horizontal y pie de paginación.
+class _Paged extends StatelessWidget {
+  const _Paged({
+    super.key,
+    required this.table,
+    required this.from,
+    required this.to,
+    required this.total,
+    required this.page,
+    required this.pages,
+    required this.onPage,
+  });
+
+  final Widget table;
+  final int from;
+  final int to;
+  final int total;
+  final int page;
+  final int pages;
+  final ValueChanged<int> onPage;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border.all(color: AppColors.slate200),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: table,
           ),
         ),
-        const SizedBox(width: 8),
-        Text(
-          item.quantity == null
-              ? 'sin stock'
-              : '${AppFormatters.qty(item.quantity!)} ${item.unit}',
-          style: AppTypography.bodySm.copyWith(color: AppColors.slate500),
-        ),
-      ],
-    ),
+      ),
+      const SizedBox(height: 6),
+      Row(
+        children: [
+          Text(
+            '$from–$to de $total',
+            key: const Key('import-range'),
+            style: AppTypography.bodySm.copyWith(color: AppColors.slate500),
+          ),
+          const Spacer(),
+          if (pages > 1) ...[
+            IconButton(
+              key: const Key('import-prev'),
+              tooltip: 'Anterior',
+              onPressed: page > 0 ? () => onPage(page - 1) : null,
+              icon: const Icon(Icons.chevron_left_rounded),
+            ),
+            Text(
+              'Página ${page + 1} de $pages',
+              style: AppTypography.bodySm.copyWith(color: AppColors.slate500),
+            ),
+            IconButton(
+              key: const Key('import-next'),
+              tooltip: 'Siguiente',
+              onPressed: page < pages - 1 ? () => onPage(page + 1) : null,
+              icon: const Icon(Icons.chevron_right_rounded),
+            ),
+          ],
+        ],
+      ),
+    ],
   );
 }
 
