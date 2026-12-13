@@ -72,10 +72,6 @@ class SubscriptionCard extends StatelessWidget {
                   const SizedBox(height: 8),
                   _ExpiryNotice(text: notice, severe: plan.planExpired),
                 ],
-                if (plan.autoBilling) ...[
-                  const SizedBox(height: 8),
-                  const _AutoBillingNote(),
-                ],
                 const SizedBox(height: 16),
                 _CourtUsage(plan: plan),
                 if (actionLabel != null) ...[
@@ -445,35 +441,6 @@ class _Dates extends StatelessWidget {
         const SizedBox(width: 12),
         item('Próximo pago', plan.nextPayment, highlight: true),
       ],
-    );
-  }
-}
-
-class _AutoBillingNote extends StatelessWidget {
-  const _AutoBillingNote();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceContainerLow.withValues(alpha: 0.4),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.autorenew, size: 15, color: AppColors.brandTeal),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(
-              'Facturación automática con tarjeta bancaria',
-              style: AppTypography.bodySm.copyWith(
-                color: AppColors.onSurfaceVariant,
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
