@@ -1,9 +1,12 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/session/active_cash_register.dart';
 import '../../domain/entities/new_payment.dart';
 import '../../domain/entities/payment.dart';
+import '../../domain/entities/payments_report.dart';
 import 'payments_data_source.dart';
 
 /// Pagos del negocio en la API (`/business/payments`).
@@ -56,6 +59,40 @@ class PaymentsApiDataSource implements PaymentsDataSource {
     );
     return fromJson(response.data!);
   }
+
+  @override
+  Future<PaymentsReportFile> downloadReport(
+    PaymentsReportRequest request,
+  ) async {
+    final response = await apiCall(
+      () => _dio.get<List<int>>(
+        '$_path/report',
+        queryParameters: {
+          'from': _day(request.from),
+          'to': _day(request.to),
+          'format': request.format.apiCode,
+          if (request.methodCode != null) 'method': request.methodCode,
+          if (request.customer != null && request.customer!.trim().isNotEmpty)
+            'customer': request.customer!.trim(),
+        },
+        options: Options(responseType: ResponseType.bytes),
+      ),
+    );
+    final disposition = response.headers.value('content-disposition') ?? '';
+    return PaymentsReportFile(
+      name:
+          RegExp(r'filename="?([^";]+)"?').firstMatch(disposition)?[1] ??
+          'pagos.${request.format.apiCode}',
+      bytes: Uint8List.fromList(response.data ?? const []),
+      mimeType: request.format.mimeType,
+    );
+  }
+
+  /// `2026-12-13`, el día tal como lo pide la API.
+  static String _day(DateTime date) =>
+      '${date.year.toString().padLeft(4, '0')}-'
+      '${date.month.toString().padLeft(2, '0')}-'
+      '${date.day.toString().padLeft(2, '0')}';
 
   @override
   Future<Payment> create(NewPayment payment) async {

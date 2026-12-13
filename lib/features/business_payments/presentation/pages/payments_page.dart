@@ -12,6 +12,7 @@ import '../../../../core/widgets/sliver_card_grid.dart';
 import '../bloc/payments/payments_bloc.dart';
 import '../widgets/payment_card.dart';
 import '../widgets/payment_detail_sheet.dart';
+import '../widgets/payments_report_dialog.dart';
 import '../widgets/payments_summary_card.dart';
 import '../widgets/payments_filters.dart';
 import '../../../../core/widgets/loading_dialog.dart';
@@ -73,6 +74,19 @@ class PaymentsPage extends StatelessWidget {
                 title: 'Pagos',
                 subtitle: 'Valida y registra pagos',
                 icon: Icons.account_balance_wallet_rounded,
+              ),
+              Align(
+                alignment: Alignment.centerRight,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                  child: TextButton.icon(
+                    key: const Key('payments-report'),
+                    onPressed: () =>
+                        showPaymentsReportDialog(context, clock: clock),
+                    icon: const Icon(Icons.download_rounded, size: 18),
+                    label: const Text('Descargar informe'),
+                  ),
+                ),
               ),
               Expanded(
                 child: MediaQuery.removePadding(

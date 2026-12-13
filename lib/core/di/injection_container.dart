@@ -61,10 +61,12 @@ import '../../features/business_payments/data/datasources/payments_data_source.d
 import '../../features/business_payments/data/repositories/payments_repository_impl.dart';
 import '../../features/business_payments/domain/repositories/payments_repository.dart';
 import '../../features/business_payments/domain/usecases/create_payment.dart';
+import '../../features/business_payments/domain/usecases/download_payments_report.dart';
 import '../../features/business_payments/domain/usecases/get_payments.dart';
 import '../../features/business_payments/domain/usecases/validate_payment.dart';
 import '../../features/business_payments/presentation/bloc/new_payment/new_payment_bloc.dart';
 import '../../features/business_payments/presentation/bloc/payments/payments_bloc.dart';
+import '../../features/business_payments/presentation/bloc/payments_report/payments_report_cubit.dart';
 import '../../features/business_sales/data/datasources/cash_limit_api_data_source.dart';
 import '../../features/business_sales/domain/repositories/cash_limit_repository.dart';
 import '../../features/business_sales/domain/usecases/cash_limit_usecases.dart';
@@ -465,6 +467,8 @@ void _initBusinessPayments() {
     ..registerLazySingleton(() => GetPayments(sl()))
     ..registerLazySingleton(() => ValidatePayment(sl()))
     ..registerLazySingleton(() => CreatePayment(sl()))
+    ..registerLazySingleton(() => DownloadPaymentsReport(sl()))
+    ..registerFactory(() => PaymentsReportCubit(downloadReport: sl()))
     ..registerFactory(
       () => PaymentsBloc(getPayments: sl(), validatePayment: sl()),
     )

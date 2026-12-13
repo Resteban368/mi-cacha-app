@@ -1,6 +1,7 @@
 import '../../../../core/utils/clock.dart';
 import '../../domain/entities/new_payment.dart';
 import '../../domain/entities/payment.dart';
+import '../../domain/entities/payments_report.dart';
 
 abstract interface class PaymentsDataSource {
   Future<List<Payment>> getPayments();
@@ -12,6 +13,8 @@ abstract interface class PaymentsDataSource {
   });
 
   Future<Payment> create(NewPayment payment);
+
+  Future<PaymentsReportFile> downloadReport(PaymentsReportRequest request);
 }
 
 /// Pagos de ejemplo en memoria mientras la API está en construcción.
@@ -154,5 +157,10 @@ class FakePaymentsDataSource implements PaymentsDataSource {
     );
     _store.add(created);
     return created;
+  }
+
+  @override
+  Future<PaymentsReportFile> downloadReport(PaymentsReportRequest request) {
+    throw UnsupportedError('El informe de pagos solo existe con la API');
   }
 }

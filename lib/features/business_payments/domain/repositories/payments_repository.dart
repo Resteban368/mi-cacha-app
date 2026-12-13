@@ -1,5 +1,6 @@
 import '../entities/new_payment.dart';
 import '../entities/payment.dart';
+import '../entities/payments_report.dart';
 
 abstract interface class PaymentsRepository {
   /// Pagos del negocio, más recientes primero.
@@ -11,4 +12,7 @@ abstract interface class PaymentsRepository {
 
   /// Registra un pago hecho en el negocio (queda aprobado).
   Future<Payment> create(NewPayment payment);
+
+  /// Informe de pagos de un día o un rango, en PDF o Excel.
+  Future<PaymentsReportFile> downloadReport(PaymentsReportRequest request);
 }
