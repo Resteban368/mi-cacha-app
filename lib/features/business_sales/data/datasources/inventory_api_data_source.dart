@@ -4,6 +4,7 @@ import '../../../../core/network/api_exception.dart';
 import 'dart:typed_data';
 
 import '../../domain/entities/inventory.dart';
+import '../../domain/entities/inventory_import.dart';
 import '../../domain/entities/inventory_report.dart';
 import '../../domain/repositories/inventory_repository.dart';
 import '../../domain/entities/product.dart';
@@ -103,15 +104,58 @@ class InventoryApiDataSource implements InventoryRepository {
         options: Options(responseType: ResponseType.bytes),
       ),
     );
-    final name =
-        RegExp(
-          r'filename="?([^";]+)"?',
-        ).firstMatch(response.headers.value('content-disposition') ?? '')?[1] ??
-        'inventario.${format.apiCode}';
     return InventoryReportFile(
-      name: name,
+      name: _fileName(response, 'inventario.${format.apiCode}'),
       bytes: Uint8List.fromList(response.data ?? const []),
       mimeType: format.mimeType,
+    );
+  }
+
+  @override
+  Future<InventoryReportFile> importTemplate() async {
+    final response = await apiCall(
+      () => _dio.get<List<int>>(
+        '$_path/import/template',
+        options: Options(responseType: ResponseType.bytes),
+      ),
+    );
+    return InventoryReportFile(
+      name: _fileName(response, 'plantilla-inventario-mi-cancha.xlsx'),
+      bytes: Uint8List.fromList(response.data ?? const []),
+      mimeType: InventoryReportFormat.xlsx.mimeType,
+    );
+  }
+
+  /// Multipart en el campo `file`, desde bytes (funciona también en web).
+  FormData _form(InventoryImportFile file) => FormData.fromMap({
+    'file': MultipartFile.fromBytes(
+      file.bytes,
+      filename: file.name,
+      contentType: DioMediaType.parse(InventoryReportFormat.xlsx.mimeType),
+    ),
+  });
+
+  @override
+  Future<InventoryImportPreview> previewImport(InventoryImportFile file) async {
+    final response = await apiCall(
+      () => _dio.post<Map<String, dynamic>>(
+        '$_path/import/preview',
+        data: _form(file),
+      ),
+    );
+    return importPreviewFromJson(response.data ?? const {});
+  }
+
+  @override
+  Future<InventoryImportResult> commitImport(InventoryImportFile file) async {
+    final response = await apiCall(
+      () => _dio.post<Map<String, dynamic>>('$_path/import', data: _form(file)),
+    );
+    final json = response.data ?? const {};
+    return InventoryImportResult(
+      created: (json['created'] as num?)?.toInt() ?? 0,
+      entries: (json['entries'] as num?)?.toInt() ?? 0,
+      totalCost: (json['totalCost'] as num?)?.round() ?? 0,
     );
   }
 
@@ -196,6 +240,45 @@ class InventoryApiDataSource implements InventoryRepository {
   static int _int(Object? value) => (value as num? ?? 0).round();
 
   static double _qty(Object? value) => (value as num? ?? 0).toDouble();
+
+  static double? _qtyOrNull(Object? value) => (value as num?)?.toDouble();
+
+  /// Nombre del archivo según `Content-Disposition`, o [fallback].
+  static String _fileName(Response<dynamic> response, String fallback) =>
+      RegExp(
+        r'filename="?([^";]+)"?',
+      ).firstMatch(response.headers.value('content-disposition') ?? '')?[1] ??
+      fallback;
+
+  static InventoryImportPreview importPreviewFromJson(
+    Map<String, dynamic> json,
+  ) => InventoryImportPreview(
+    totalRows: _int(json['totalRows']),
+    errorCount: _int(json['errorCount']),
+    withStock: _int(json['withStock']),
+    totalCost: _int(json['totalCost']),
+    items: [
+      for (final item in (json['items'] as List<dynamic>? ?? const []))
+        ImportItem(
+          row: _int((item as Map<String, dynamic>)['row']),
+          code: item['code'] as String? ?? '',
+          name: item['name'] as String? ?? '',
+          unit: item['unit'] as String? ?? '',
+          price: _int(item['price']),
+          cost: item['cost'] == null ? null : _int(item['cost']),
+          quantity: _qtyOrNull(item['quantity']),
+          minStock: _qtyOrNull(item['minStock']),
+        ),
+    ],
+    errors: [
+      for (final error in (json['errors'] as List<dynamic>? ?? const []))
+        ImportIssue(
+          row: _int((error as Map<String, dynamic>)['row']),
+          column: error['column'] as String?,
+          message: error['message'] as String? ?? '',
+        ),
+    ],
+  );
 
   static InventoryValuation valuationFromJson(Map<String, dynamic> json) =>
       InventoryValuation(

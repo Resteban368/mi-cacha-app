@@ -1,4 +1,5 @@
 import '../entities/inventory.dart';
+import '../entities/inventory_import.dart';
 import '../entities/inventory_report.dart';
 
 abstract interface class InventoryRepository {
@@ -46,6 +47,15 @@ abstract interface class InventoryRepository {
     required InventoryReportFormat format,
     bool includeSalePrice = false,
   });
+
+  /// Plantilla de Excel para cargar productos nuevos.
+  Future<InventoryReportFile> importTemplate();
+
+  /// Revisa el Excel sin guardar nada.
+  Future<InventoryImportPreview> previewImport(InventoryImportFile file);
+
+  /// Crea los productos del Excel (todo o nada).
+  Future<InventoryImportResult> commitImport(InventoryImportFile file);
 
   /// Historial (de un producto o de todos), más reciente primero.
   Future<({List<StockMovement> items, int total})> movements({

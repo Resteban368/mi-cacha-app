@@ -1,5 +1,6 @@
 import '../../../../core/usecase/usecase.dart';
 import '../entities/inventory.dart';
+import '../entities/inventory_import.dart';
 import '../entities/inventory_report.dart';
 import '../repositories/inventory_repository.dart';
 
@@ -186,4 +187,38 @@ class DownloadInventoryReport
             params.includeSalePrice &&
             params.type == InventoryReportType.valuation,
       );
+}
+
+/// Descarga la plantilla de Excel para cargar productos.
+class DownloadImportTemplate implements UseCase<InventoryReportFile, NoParams> {
+  const DownloadImportTemplate(this._repository);
+
+  final InventoryRepository _repository;
+
+  @override
+  Future<InventoryReportFile> call(NoParams _) => _repository.importTemplate();
+}
+
+/// Revisa el Excel: filas válidas y errores, sin guardar nada.
+class PreviewInventoryImport
+    implements UseCase<InventoryImportPreview, InventoryImportFile> {
+  const PreviewInventoryImport(this._repository);
+
+  final InventoryRepository _repository;
+
+  @override
+  Future<InventoryImportPreview> call(InventoryImportFile file) =>
+      _repository.previewImport(file);
+}
+
+/// Crea los productos nuevos del Excel.
+class CommitInventoryImport
+    implements UseCase<InventoryImportResult, InventoryImportFile> {
+  const CommitInventoryImport(this._repository);
+
+  final InventoryRepository _repository;
+
+  @override
+  Future<InventoryImportResult> call(InventoryImportFile file) =>
+      _repository.commitImport(file);
 }

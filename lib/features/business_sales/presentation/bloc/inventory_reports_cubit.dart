@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/usecase/usecase.dart';
 import '../../domain/entities/inventory.dart';
+import '../../domain/entities/inventory_import.dart';
 import '../../domain/entities/inventory_report.dart';
 import '../../domain/usecases/inventory_usecases.dart';
 import 'action_error.dart';
@@ -221,4 +222,118 @@ class InventoryReportCubit extends Cubit<InventoryReportState> {
     emit(const InventoryReportState());
     return file;
   }
+}
+
+enum ImportStep { idle, reviewing, reviewed, importing, done, failure }
+
+final class InventoryImportState extends Equatable {
+  const InventoryImportState({
+    this.step = ImportStep.idle,
+    this.file,
+    this.preview,
+    this.result,
+    this.message,
+  });
+
+  final ImportStep step;
+
+  /// El Excel elegido (se vuelve a enviar al confirmar).
+  final InventoryImportFile? file;
+  final InventoryImportPreview? preview;
+  final InventoryImportResult? result;
+
+  /// Error para mostrar (de red o de la API).
+  final String? message;
+
+  bool get busy => step == ImportStep.reviewing || step == ImportStep.importing;
+
+  @override
+  List<Object?> get props => [step, file, preview, result, message];
+}
+
+/// Carga de productos nuevos desde Excel: revisar y, si todo está bien,
+/// confirmar.
+class InventoryImportCubit extends Cubit<InventoryImportState> {
+  InventoryImportCubit({
+    required DownloadImportTemplate downloadTemplate,
+    required PreviewInventoryImport preview,
+    required CommitInventoryImport commit,
+  }) : _template = downloadTemplate,
+       _preview = preview,
+       _commit = commit,
+       super(const InventoryImportState());
+
+  final DownloadImportTemplate _template;
+  final PreviewInventoryImport _preview;
+  final CommitInventoryImport _commit;
+
+  /// La plantilla, o `null` si falló (el motivo queda en [state]).
+  Future<InventoryReportFile?> downloadTemplate() async {
+    if (state.busy) return null;
+    InventoryReportFile? file;
+    final error = await actionError(
+      () async => file = await _template(const NoParams()),
+      fallback: 'No se pudo descargar la plantilla. Intenta de nuevo.',
+    );
+    if (isClosed) return null;
+    if (error != null) {
+      emit(InventoryImportState(step: ImportStep.failure, message: error));
+      return null;
+    }
+    return file;
+  }
+
+  /// Revisa el Excel elegido sin guardar nada.
+  Future<void> review(InventoryImportFile file) async {
+    if (state.busy) return;
+    emit(InventoryImportState(step: ImportStep.reviewing, file: file));
+    InventoryImportPreview? preview;
+    final error = await actionError(
+      () async => preview = await _preview(file),
+      fallback: 'No pudimos revisar el archivo. Intenta de nuevo.',
+    );
+    if (isClosed) return;
+    emit(
+      error != null
+          ? InventoryImportState(step: ImportStep.failure, message: error)
+          : InventoryImportState(
+              step: ImportStep.reviewed,
+              file: file,
+              preview: preview,
+            ),
+    );
+  }
+
+  /// Crea los productos. Solo si la revisión salió sin errores.
+  Future<void> confirm() async {
+    final file = state.file;
+    final preview = state.preview;
+    if (state.busy || file == null || preview == null || !preview.valid) return;
+    emit(
+      InventoryImportState(
+        step: ImportStep.importing,
+        file: file,
+        preview: preview,
+      ),
+    );
+    InventoryImportResult? result;
+    final error = await actionError(
+      () async => result = await _commit(file),
+      fallback: 'No pudimos cargar los productos. Intenta de nuevo.',
+    );
+    if (isClosed) return;
+    emit(
+      error != null
+          ? InventoryImportState(
+              step: ImportStep.reviewed,
+              file: file,
+              preview: preview,
+              message: error,
+            )
+          : InventoryImportState(step: ImportStep.done, result: result),
+    );
+  }
+
+  /// Vuelve a elegir otro archivo.
+  void reset() => emit(const InventoryImportState());
 }

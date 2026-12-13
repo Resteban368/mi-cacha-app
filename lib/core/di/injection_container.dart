@@ -345,6 +345,16 @@ void _initBusinessSales() {
     ..registerLazySingleton(() => GetInventoryVariation(sl()))
     ..registerLazySingleton(() => DownloadInventoryReport(sl()))
     ..registerFactory(() => InventoryReportCubit(downloadReport: sl()))
+    ..registerLazySingleton(() => DownloadImportTemplate(sl()))
+    ..registerLazySingleton(() => PreviewInventoryImport(sl()))
+    ..registerLazySingleton(() => CommitInventoryImport(sl()))
+    ..registerFactory(
+      () => InventoryImportCubit(
+        downloadTemplate: sl(),
+        preview: sl(),
+        commit: sl(),
+      ),
+    )
     ..registerFactory(() => InventoryValuationCubit(getValuation: sl()))
     ..registerFactory(() => InventoryVariationCubit(getVariation: sl()))
     ..registerLazySingleton<EmployeesRepository>(

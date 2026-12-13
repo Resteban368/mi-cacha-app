@@ -15,6 +15,7 @@ import '../../domain/entities/inventory.dart';
 import '../../domain/entities/product.dart';
 import '../bloc/inventory_cubit.dart';
 import '../widgets/inventory_dialogs.dart';
+import '../widgets/inventory_import_dialog.dart';
 import '../widgets/inventory_report_dialog.dart';
 import '../widgets/product_category_style.dart';
 import '../widgets/sales_module_locked.dart';
@@ -413,6 +414,20 @@ class _HeroPitchBanner extends StatelessWidget {
                           icon: Icons.download_rounded,
                           label: 'Descargar informe',
                         ),
+                        if (canWrite)
+                          _GlassHeroButton(
+                            key: const Key('inventory-import'),
+                            onPressed: () async {
+                              final created = await showInventoryImportDialog(
+                                context,
+                              );
+                              if (created && context.mounted) {
+                                context.read<InventoryCubit>().load();
+                              }
+                            },
+                            icon: Icons.upload_file_rounded,
+                            label: 'Cargar Excel',
+                          ),
                         // Botón Ajuste Rápido
                         if (canWrite)
                           _GlassHeroButton(
