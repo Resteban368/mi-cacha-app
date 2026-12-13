@@ -68,6 +68,10 @@ class SubscriptionCard extends StatelessWidget {
                 ],
                 const SizedBox(height: 12),
                 _Dates(plan: plan),
+                if (_expiryNotice(plan) case final notice?) ...[
+                  const SizedBox(height: 8),
+                  _ExpiryNotice(text: notice, severe: plan.planExpired),
+                ],
                 if (plan.autoBilling) ...[
                   const SizedBox(height: 8),
                   const _AutoBillingNote(),
@@ -154,6 +158,61 @@ class _Header extends StatelessWidget {
         const SizedBox(width: 8),
         _StatusBadge(active: plan.isActive),
       ],
+    );
+  }
+}
+
+/// Texto del aviso de vencimiento de un plan de pago; `null` si no aplica.
+String? _expiryNotice(Subscription plan) {
+  if (!plan.isPaidPlan) return null;
+  if (plan.planExpired) {
+    return 'Tu plan venció: solo puedes consultar tu información. '
+        'Contacta a Mi Cancha para renovarlo.';
+  }
+  if (plan.inGrace) {
+    return 'Tu plan venció. Estás en días de gracia'
+        '${plan.graceEndsAt == null ? '' : ' hasta el ${plan.graceEndsAt!.day}/${plan.graceEndsAt!.month}'}'
+        ': después solo podrás consultar. Renueva para no perder el acceso.';
+  }
+  if (plan.isExpiringSoon) {
+    final days = plan.planDaysLeft!;
+    return days <= 0
+        ? 'Tu plan vence hoy. Si no lo renuevas tendrás 3 días de gracia y '
+              'luego solo podrás consultar.'
+        : 'Tu plan vence en $days día(s). Si no lo renuevas tendrás 3 días de '
+              'gracia y luego solo podrás consultar.';
+  }
+  return null;
+}
+
+class _ExpiryNotice extends StatelessWidget {
+  const _ExpiryNotice({required this.text, required this.severe});
+
+  final String text;
+  final bool severe;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = severe ? AppColors.statusDue : AppColors.amber500;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.event_busy_outlined, size: 18, color: color),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              text,
+              style: AppTypography.bodySm.copyWith(color: AppColors.onSurface),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

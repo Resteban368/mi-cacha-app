@@ -53,6 +53,43 @@ void main() {
     expect(plan.benefits.single.title, 'Agenda digital');
   });
 
+  test('lee los meses y el estado de vencimiento del plan de pago', () async {
+    final json = {
+      ...accountJson,
+      'subscription': {
+        ...(accountJson['subscription']! as Map<String, dynamic>),
+        'months': 3,
+        'planDaysLeft': 0,
+        'inGrace': true,
+        'graceEndsAt': '2026-12-18T05:00:00.000Z',
+        'planExpired': false,
+      },
+    };
+    final plan = await BusinessAccountApiDataSource(
+      apiDio(FakeHttpAdapter((_) => (200, json))),
+    ).getAccount().then((a) => a.subscription!);
+
+    expect(plan.months, 3);
+    expect(plan.inGrace, isTrue);
+    expect(plan.planExpired, isFalse);
+    expect(
+      plan.graceEndsAt,
+      DateTime.parse('2026-12-18T05:00:00.000Z').toLocal(),
+    );
+  });
+
+  test('sin datos de vencimiento (prueba) no hay aviso', () async {
+    final plan = await BusinessAccountApiDataSource(
+      apiDio(FakeHttpAdapter((_) => (200, accountJson))),
+    ).getAccount().then((a) => a.subscription!);
+
+    expect(plan.months, isNull);
+    expect(plan.planDaysLeft, isNull);
+    expect(plan.isExpiringSoon, isFalse);
+    expect(plan.inGrace, isFalse);
+    expect(plan.planExpired, isFalse);
+  });
+
   test('lee el módulo de Ventas; sin `modules` queda inactivo', () async {
     final adapter = FakeHttpAdapter(
       (_) => (

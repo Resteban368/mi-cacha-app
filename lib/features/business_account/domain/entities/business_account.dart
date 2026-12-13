@@ -56,6 +56,11 @@ final class Subscription extends Equatable {
     this.isActive = true,
     this.autoBilling = true,
     this.nextPlanName,
+    this.months,
+    this.planDaysLeft,
+    this.inGrace = false,
+    this.graceEndsAt,
+    this.planExpired = false,
   });
 
   final String planName;
@@ -78,6 +83,25 @@ final class Subscription extends Equatable {
   /// Plan al que puede cambiar: en prueba, «Mi Cancha». En un plan de pago
   /// suele ser `null` y no decide la acción (ver [isPaidPlan]).
   final String? nextPlanName;
+
+  /// Meses de la última asignación o renovación; `null` en la prueba.
+  final int? months;
+
+  /// Días que le quedan al plan de pago; `null` en la prueba.
+  final int? planDaysLeft;
+
+  /// Venció pero sigue operando durante los días de gracia.
+  final bool inGrace;
+
+  /// Hasta cuándo opera en gracia.
+  final DateTime? graceEndsAt;
+
+  /// Venció y pasó la gracia: solo consulta hasta renovar.
+  final bool planExpired;
+
+  /// Un plan de pago que vence en 3 días o menos (todavía sin vencer).
+  bool get isExpiringSoon =>
+      !inGrace && !planExpired && planDaysLeft != null && planDaysLeft! <= 3;
 
   /// Plan de pago, a diferencia de la prueba (vigente o vencida), que no
   /// tiene costo.
@@ -105,6 +129,11 @@ final class Subscription extends Equatable {
     isActive,
     autoBilling,
     nextPlanName,
+    months,
+    planDaysLeft,
+    inGrace,
+    graceEndsAt,
+    planExpired,
   ];
 }
 

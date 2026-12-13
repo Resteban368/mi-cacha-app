@@ -100,6 +100,31 @@ void main() {
       expect(session.current, admin);
     });
 
+    for (final code in ['SUBSCRIPTION_EXPIRED', 'TRIAL_EXPIRED']) {
+      test('un 403 $code también pasa a solo lectura', () async {
+        await session.start(admin);
+        adapter.handler = (_) =>
+            (403, {'statusCode': 403, 'code': code, 'message': 'Plan vencido'});
+        await expectLater(
+          dio.post<void>('/business/reservations'),
+          throwsA(isA<DioException>()),
+        );
+        expect(writeAccess.canWrite, isFalse);
+        expect(session.current, admin);
+      });
+    }
+
+    test('un 403 con otro código no cambia el acceso de escritura', () async {
+      await session.start(admin);
+      adapter.handler = (_) =>
+          (403, {'statusCode': 403, 'code': 'OTRO', 'message': 'No'});
+      await expectLater(
+        dio.post<void>('/business/reservations'),
+        throwsA(isA<DioException>()),
+      );
+      expect(writeAccess.canWrite, isTrue);
+    });
+
     test('otro 403 no cambia el modo', () async {
       adapter.handler = (_) => (403, {'message': 'Sin permiso'});
       await expectLater(

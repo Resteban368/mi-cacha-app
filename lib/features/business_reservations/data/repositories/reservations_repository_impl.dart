@@ -1,4 +1,5 @@
 import '../../../../core/domain/entities/sport.dart';
+import '../../../../core/network/api_client.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../domain/entities/availability.dart';
 import '../../domain/entities/customer.dart';
@@ -63,7 +64,8 @@ class ReservationsRepositoryImpl implements ReservationsRepository {
   static ReservationFailure failureOf(ApiException error) {
     final message = error.message ?? '';
     return switch (error.kind) {
-      ApiErrorKind.forbidden when error.code == 'SUBSCRIPTION_INACTIVE' =>
+      ApiErrorKind.forbidden
+          when AuthInterceptor.readOnlyCodes.contains(error.code) =>
         ReservationFailure.subscriptionInactive,
       ApiErrorKind.conflict when message.contains('ya está reservada') =>
         ReservationFailure.slotTaken,

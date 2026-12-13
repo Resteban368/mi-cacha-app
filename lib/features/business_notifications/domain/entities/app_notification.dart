@@ -8,6 +8,9 @@ enum NotificationKind {
   /// La caja está por llegar (o llegó) al tope de efectivo.
   cashLimit('CASH_LIMIT'),
 
+  /// El plan de pago vence en pocos días (o ya venció y está en gracia).
+  subscriptionExpiring('SUBSCRIPTION_EXPIRING'),
+
   /// Tipo que la app aún no conoce (solo para mostrar).
   other(null);
 

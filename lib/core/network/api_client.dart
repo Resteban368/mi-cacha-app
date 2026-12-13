@@ -5,7 +5,8 @@ import '../session/write_access.dart';
 import 'api_config.dart';
 
 /// Cliente HTTP de la API con el token de la sesión, manejo de 401 y del
-/// modo solo lectura (403 `SUBSCRIPTION_INACTIVE`).
+/// modo solo lectura (403 `SUBSCRIPTION_INACTIVE`, `SUBSCRIPTION_EXPIRED`
+/// o `TRIAL_EXPIRED`).
 Dio buildApiClient(SessionManager session, [WriteAccess? writeAccess]) {
   final dio = Dio(
     BaseOptions(
@@ -24,7 +25,8 @@ Dio buildApiClient(SessionManager session, [WriteAccess? writeAccess]) {
 /// recibe 401, intenta renovar la sesión con `POST /auth/refresh` y
 /// reintenta la petición una sola vez; si el refresh también falla, da la
 /// sesión por vencida (el router vuelve al login). Un 403
-/// `SUBSCRIPTION_INACTIVE` pasa la app a solo lectura.
+/// `SUBSCRIPTION_INACTIVE`, `SUBSCRIPTION_EXPIRED` o `TRIAL_EXPIRED` pasa la
+/// app a solo lectura.
 class AuthInterceptor extends Interceptor {
   AuthInterceptor(this._dio, this._session, [this._writeAccess]);
 
@@ -33,6 +35,19 @@ class AuthInterceptor extends Interceptor {
   final WriteAccess? _writeAccess;
 
   static const subscriptionInactive = 'SUBSCRIPTION_INACTIVE';
+
+  /// Plan de pago vencido y fuera de los días de gracia.
+  static const subscriptionExpired = 'SUBSCRIPTION_EXPIRED';
+
+  /// Prueba gratuita vencida.
+  static const trialExpired = 'TRIAL_EXPIRED';
+
+  /// Códigos 403 que pasan la app a solo lectura.
+  static const readOnlyCodes = {
+    subscriptionInactive,
+    subscriptionExpired,
+    trialExpired,
+  };
 
   /// Marca en `Options.extra` para no reintentar dos veces la misma petición.
   static const _isRefreshRetry = 'isRefreshRetry';
@@ -74,7 +89,7 @@ class AuthInterceptor extends Interceptor {
       return handler.next(err);
     }
     final isInactivePlan = switch (response?.data) {
-      {'code': subscriptionInactive} => true,
+      {'code': final String code} => readOnlyCodes.contains(code),
       _ => false,
     };
     if (response?.statusCode == 403 && isInactivePlan) {

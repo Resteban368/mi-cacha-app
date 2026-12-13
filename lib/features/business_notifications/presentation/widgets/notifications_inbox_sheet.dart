@@ -251,6 +251,11 @@ Future<void> showNotificationDetail(
     AppColors.amber500,
     'Tope de caja',
   ),
+  NotificationKind.subscriptionExpiring => (
+    Icons.event_busy_outlined,
+    AppColors.statusDue,
+    'Plan por vencer',
+  ),
   NotificationKind.other => (
     Icons.notifications_none_rounded,
     AppColors.onSurfaceVariant,
