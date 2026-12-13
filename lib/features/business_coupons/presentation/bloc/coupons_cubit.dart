@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -123,10 +125,14 @@ class CouponsCubit extends Cubit<CouponsState> {
     final coupon = saved;
     if (error != null || coupon == null) return (error: error, warning: null);
     if (image == null && !removeImage) return (error: null, warning: null);
+    // La subida de la imagen no puede dejar el formulario esperando para
+    // siempre: el cupón ya está guardado.
     final imageError = await _apply(
-      () => image == null
-          ? _removeImage(coupon.id)
-          : _setImage((id: coupon.id, image: image)),
+      () =>
+          (image == null
+                  ? _removeImage(coupon.id)
+                  : _setImage((id: coupon.id, image: image)))
+              .timeout(imageTimeout),
     );
     return (
       error: null,
@@ -166,6 +172,8 @@ class CouponsCubit extends Cubit<CouponsState> {
     }
   }
 
+  static const imageTimeout = Duration(seconds: 40);
+
   Future<String?> _apply(Future<Coupon> Function() request) async {
     try {
       final saved = await request();
@@ -181,6 +189,8 @@ class CouponsCubit extends Cubit<CouponsState> {
       return null;
     } on ArgumentError catch (error) {
       return '${error.message}';
+    } on TimeoutException {
+      return 'La imagen tardó demasiado en subir. Edita el cupón e intenta de nuevo.';
     } on ImageUploadException catch (error) {
       return switch (error.error) {
         ImageUploadError.tooLarge => 'La imagen no puede superar 4 MB.',
