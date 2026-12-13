@@ -46,6 +46,21 @@ class CashApiDataSource implements CashRepository {
   }
 
   @override
+  Future<CashCut> cut({required int countedCash, String? note}) async {
+    final text = note?.trim();
+    final response = await apiCall(
+      () => _dio.post<Map<String, dynamic>>(
+        '$_path/cuts',
+        data: {
+          'countedCash': countedCash,
+          if (text != null && text.isNotEmpty) 'note': text,
+        },
+      ),
+    );
+    return cutFromJson(response.data!);
+  }
+
+  @override
   Future<CashSession> close({required int countedCash, String? note}) async {
     final text = note?.trim();
     final response = await apiCall(
@@ -223,6 +238,16 @@ class CashApiDataSource implements CashRepository {
     voidReason: json['voidReason'] as String?,
   );
 
+  static CashCut cutFromJson(Map<String, dynamic> json) => CashCut(
+    id: json['id'] as String,
+    expectedCash: _money(json['expectedCash']),
+    countedCash: _money(json['countedCash']),
+    difference: _money(json['difference']),
+    createdAt: _date(json['createdAt'])!,
+    note: json['note'] as String?,
+    createdByName: json['createdByName'] as String?,
+  );
+
   static CashMovement movementFromJson(Map<String, dynamic> json) =>
       CashMovement(
         id: json['id'] as String,
@@ -272,6 +297,10 @@ class CashApiDataSource implements CashRepository {
     ],
     cashInTotal: _money(json['cashInTotal']),
     cashOutTotal: _money(json['cashOutTotal']),
+    cuts: [
+      for (final c in (json['cuts'] as List<dynamic>? ?? const []))
+        if (c case final Map<String, dynamic> c) cutFromJson(c),
+    ],
     businessName: json['businessName'] as String? ?? '',
   );
 }

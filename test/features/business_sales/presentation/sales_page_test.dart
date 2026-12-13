@@ -45,6 +45,8 @@ class _MockAddExpense extends Mock implements AddCashExpense {}
 
 class _MockAddMovement extends Mock implements AddCashMovement {}
 
+class _MockCutCash extends Mock implements CutCash {}
+
 class _MockGetSuppliers extends Mock implements GetSuppliers {}
 
 class _MockSaveSupplier extends Mock implements SaveSupplier {}
@@ -199,6 +201,7 @@ void main() {
   late _MockGetSuppliers getSuppliers;
   late _MockSaveSupplier saveSupplier;
   late _MockAddMovement addMovement;
+  late _MockCutCash cutCash;
   late _MockRegisters registers;
   late ShiftIdentities shiftIdentities;
 
@@ -207,6 +210,7 @@ void main() {
     registers = _MockRegisters();
     when(() => registers.registers()).thenAnswer((_) async => const []);
     addMovement = _MockAddMovement();
+    cutCash = _MockCutCash();
     addExpense = _MockAddExpense();
     getSuppliers = _MockGetSuppliers();
     saveSupplier = _MockSaveSupplier();
@@ -268,6 +272,7 @@ void main() {
                     getSuppliers: getSuppliers,
                     saveSupplier: saveSupplier,
                     addMovement: addMovement,
+                    cutCash: cutCash,
                   )..load(),
                 ),
                 BlocProvider(
@@ -563,6 +568,38 @@ void main() {
       )),
     ).called(1);
     expect(find.text('Retiro registrado.'), findsOneWidget);
+  });
+
+  testWidgets('corte parcial: muestra la diferencia y la caja sigue abierta', (
+    tester,
+  ) async {
+    when(() => cutCash(any())).thenAnswer(
+      (_) async => CashCut(
+        id: 'cut-1',
+        expectedCash: 122500,
+        countedCash: 120000,
+        difference: -2500,
+        createdAt: _now,
+      ),
+    );
+    await pump(tester, const Size(1440, 2000));
+
+    await tester.tap(find.byKey(const Key('cash-cut')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('cut-expected')), findsOneWidget);
+    expect(find.byKey(const Key('cut-confirm')), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('cut-counted')), '120000');
+    await tester.pump();
+    expect(
+      tester.widget<Text>(find.byKey(const Key('cut-difference'))).data,
+      startsWith('Faltante'),
+    );
+    await tester.tap(find.byKey(const Key('cut-confirm')));
+    await tester.pumpAndSettle();
+
+    verify(() => cutCash((amount: 120000, note: ''))).called(1);
+    expect(find.textContaining('La caja sigue abierta'), findsOneWidget);
+    expect(find.byKey(const Key('cash-cut')), findsOneWidget);
   });
 
   testWidgets('al cerrar muestra el comprobante y copia el resumen', (

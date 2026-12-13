@@ -92,6 +92,27 @@ class CashBanner extends StatelessWidget {
     await showCashReceipt(context, closed);
   }
 
+  Future<void> _cut(BuildContext context, CashSession session) async {
+    if (!ensureCanWrite(context)) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final cut = await showDialog<CashCut>(
+      context: context,
+      builder: (_) => BlocProvider.value(
+        value: context.read<CashCubit>(),
+        child: _CutCashDialog(session: session),
+      ),
+    );
+    if (cut == null) return;
+    final (label, _) = differenceLabel(cut.difference);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('Corte registrado · $label. La caja sigue abierta.'),
+        ),
+      );
+  }
+
   @override
   Widget build(BuildContext context) {
     return BlocBuilder<CashCubit, CashState>(
@@ -245,6 +266,22 @@ class CashBanner extends StatelessWidget {
                           ),
                           icon: const Icon(Icons.savings_outlined, size: 18),
                           label: const Text('Tope de caja'),
+                        ),
+                      if (session != null && canWrite)
+                        OutlinedButton.icon(
+                          key: const Key('cash-cut'),
+                          onPressed: () => _cut(context, session),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Colors.white,
+                            side: const BorderSide(color: Color(0xFF334155)),
+                            backgroundColor: const Color(0xFF1E293B),
+                            minimumSize: const Size(0, 44),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          icon: const Icon(Icons.content_cut_rounded, size: 18),
+                          label: const Text('Corte parcial'),
                         ),
                       if (session != null && canWrite)
                         OutlinedButton.icon(
@@ -461,6 +498,183 @@ class _OpenCashDialogState extends State<_OpenCashDialog> {
           key: const Key('cash-open-confirm'),
           onPressed: _saving ? null : _submit,
           child: Text(_saving ? 'Abriendo…' : 'Abrir caja'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Corte parcial: cuenta el efectivo sin cerrar la caja y deja el registro.
+class _CutCashDialog extends StatefulWidget {
+  const _CutCashDialog({required this.session});
+
+  final CashSession session;
+
+  @override
+  State<_CutCashDialog> createState() => _CutCashDialogState();
+}
+
+class _CutCashDialogState extends State<_CutCashDialog> {
+  final _counted = TextEditingController();
+  final _note = TextEditingController();
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _counted.dispose();
+    _note.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_saving || _counted.text.isEmpty) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    final result = await context.read<CashCubit>().cutCash(
+      CopInputFormatter.parse(_counted.text),
+      note: _note.text,
+    );
+    if (!mounted) return;
+    if (result.error == null) {
+      Navigator.of(context).pop(result.cut);
+    } else {
+      setState(() {
+        _saving = false;
+        _error = result.error;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.session;
+    final row = AppTypography.bodySm.copyWith(color: AppColors.slate600);
+    final counted = _counted.text.isEmpty
+        ? null
+        : CopInputFormatter.parse(_counted.text);
+    return AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      scrollable: true,
+      title: const Text('Corte parcial'),
+      content: SizedBox(
+        width: 420,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Cuenta el efectivo que hay ahora. Queda registrado con lo que '
+              'debería haber, y la caja sigue abierta.',
+              style: row,
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(child: Text('Efectivo esperado ahora', style: row)),
+                Text(
+                  AppFormatters.cop(s.expectedCash),
+                  key: const Key('cut-expected'),
+                  style: row.copyWith(
+                    color: AppColors.onSurface,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            CashMoneyField(
+              fieldKey: const Key('cut-counted'),
+              controller: _counted,
+              label: 'Efectivo contado',
+              autofocus: true,
+              onChanged: (_) => setState(() {}),
+            ),
+            if (counted != null)
+              Builder(
+                builder: (_) {
+                  final (label, color) = differenceLabel(
+                    counted - s.expectedCash,
+                  );
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      label,
+                      key: const Key('cut-difference'),
+                      style: AppTypography.bodySm.copyWith(
+                        color: color,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  );
+                },
+              ),
+            const SizedBox(height: 8),
+            TextField(
+              key: const Key('cut-note'),
+              controller: _note,
+              maxLength: 300,
+              decoration: const InputDecoration(
+                labelText: 'Nota (opcional)',
+                hintText: 'Ej. Corte de las 3 pm',
+              ),
+            ),
+            if (_error case final error?)
+              Text(
+                error,
+                style: AppTypography.bodySm.copyWith(
+                  color: AppColors.statusDue,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            if (s.cuts.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text(
+                'Cortes de este turno',
+                style: AppTypography.bodySm.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.onSurface,
+                ),
+              ),
+              const SizedBox(height: 4),
+              for (final cut in s.cuts)
+                Padding(
+                  key: Key('cut-row-${cut.id}'),
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '${AppFormatters.time(cut.createdAt)} · '
+                          '${AppFormatters.cop(cut.countedCash)}',
+                          style: row,
+                        ),
+                      ),
+                      Text(
+                        differenceLabel(cut.difference).$1,
+                        style: row.copyWith(
+                          color: differenceLabel(cut.difference).$2,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _saving ? null : () => Navigator.of(context).pop(),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          key: const Key('cut-confirm'),
+          onPressed: _saving || _counted.text.isEmpty ? null : _submit,
+          child: Text(_saving ? 'Guardando…' : 'Registrar corte'),
         ),
       ],
     );

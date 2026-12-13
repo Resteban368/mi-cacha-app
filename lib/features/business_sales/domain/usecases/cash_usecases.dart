@@ -27,6 +27,21 @@ class OpenCash implements UseCase<CashSession, CashAmountParams> {
   }
 }
 
+/// Corte parcial: cuenta el efectivo sin cerrar la caja.
+class CutCash implements UseCase<CashCut, CashAmountParams> {
+  const CutCash(this._repository);
+
+  final CashRepository _repository;
+
+  @override
+  Future<CashCut> call(CashAmountParams params) {
+    if (params.amount < 0) {
+      throw ArgumentError('El efectivo contado no puede ser negativo.');
+    }
+    return _repository.cut(countedCash: params.amount, note: params.note);
+  }
+}
+
 class CloseCash implements UseCase<CashSession, CashAmountParams> {
   const CloseCash(this._repository);
 

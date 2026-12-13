@@ -342,6 +342,7 @@ void _initBusinessSales() {
     ..registerLazySingleton(() => GetCashStatus(sl()))
     ..registerLazySingleton(() => OpenCash(sl()))
     ..registerLazySingleton(() => CloseCash(sl()))
+    ..registerLazySingleton(() => CutCash(sl()))
     ..registerLazySingleton(() => GetCashHistory(sl()))
     ..registerLazySingleton(() => AddCashExpense(sl()))
     ..registerLazySingleton(() => VoidCashExpense(sl()))
@@ -437,6 +438,7 @@ void _initBusinessSales() {
         getStatus: sl(),
         openCash: sl(),
         closeCash: sl(),
+        cutCash: sl(),
         getHistory: sl(),
         addExpense: sl(),
         voidExpense: sl(),

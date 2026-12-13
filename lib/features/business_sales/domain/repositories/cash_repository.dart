@@ -14,6 +14,9 @@ abstract interface class CashRepository {
 
   Future<CashSession> open({required int openingCash, String? note});
 
+  /// Corte parcial: cuenta el efectivo sin cerrar la caja.
+  Future<CashCut> cut({required int countedCash, String? note});
+
   Future<CashSession> close({required int countedCash, String? note});
 
   Future<CashExpense> addExpense({

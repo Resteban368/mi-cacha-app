@@ -34,6 +34,7 @@ class CashCubit extends Cubit<CashState> {
     required GetCashStatus getStatus,
     required OpenCash openCash,
     required CloseCash closeCash,
+    CutCash? cutCash,
     required GetCashHistory getHistory,
     AddCashExpense? addExpense,
     VoidCashExpense? voidExpense,
@@ -44,6 +45,7 @@ class CashCubit extends Cubit<CashState> {
   }) : _getStatus = getStatus,
        _open = openCash,
        _close = closeCash,
+       _cut = cutCash,
        _history = getHistory,
        _addExpense = addExpense,
        _voidExpense = voidExpense,
@@ -56,6 +58,7 @@ class CashCubit extends Cubit<CashState> {
   final GetCashStatus _getStatus;
   final OpenCash _open;
   final CloseCash _close;
+  final CutCash? _cut;
   final GetCashHistory _history;
   final AddCashExpense? _addExpense;
   final VoidCashExpense? _voidExpense;
@@ -131,6 +134,22 @@ class CashCubit extends Cubit<CashState> {
     final error = await _guard(() => _open((amount: openingCash, note: note)));
     if (error == null) await load();
     return error;
+  }
+
+  /// Corte parcial con el efectivo contado: la caja sigue abierta. Devuelve
+  /// el corte o el error.
+  Future<({CashCut? cut, String? error})> cutCash(
+    int countedCash, {
+    String? note,
+  }) async {
+    final cut = _cut;
+    if (cut == null) return (cut: null, error: 'No disponible.');
+    CashCut? made;
+    final error = await _message(
+      () async => made = await cut((amount: countedCash, note: note)),
+    );
+    if (error == null) await load();
+    return (cut: made, error: error);
   }
 
   /// Cierra con el efectivo contado. Devuelve el cierre o el error.

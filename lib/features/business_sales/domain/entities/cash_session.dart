@@ -111,6 +111,40 @@ enum CashMovementType {
       code == 'INGRESO' ? ingreso : retiro;
 }
 
+/// Corte parcial: efectivo contado con la caja abierta, contra lo esperado.
+class CashCut extends Equatable {
+  const CashCut({
+    required this.id,
+    required this.expectedCash,
+    required this.countedCash,
+    required this.difference,
+    required this.createdAt,
+    this.note,
+    this.createdByName,
+  });
+
+  final String id;
+  final int expectedCash;
+  final int countedCash;
+
+  /// Contado − esperado: positivo = sobrante, negativo = faltante.
+  final int difference;
+  final DateTime createdAt;
+  final String? note;
+  final String? createdByName;
+
+  @override
+  List<Object?> get props => [
+    id,
+    expectedCash,
+    countedCash,
+    difference,
+    createdAt,
+    note,
+    createdByName,
+  ];
+}
+
 /// Ingreso o retiro manual de efectivo durante el turno.
 class CashMovement extends Equatable {
   const CashMovement({
@@ -171,6 +205,7 @@ class CashSession extends Equatable {
     this.movements = const [],
     this.cashInTotal = 0,
     this.cashOutTotal = 0,
+    this.cuts = const [],
     this.businessName = '',
   });
 
@@ -213,6 +248,9 @@ class CashSession extends Equatable {
   final int cashInTotal;
   final int cashOutTotal;
 
+  /// Cortes parciales con la caja abierta, más recientes primero.
+  final List<CashCut> cuts;
+
   /// Nombre del negocio (para el comprobante).
   final String businessName;
 
@@ -244,6 +282,7 @@ class CashSession extends Equatable {
     movements,
     cashInTotal,
     cashOutTotal,
+    cuts,
     businessName,
   ];
 }
