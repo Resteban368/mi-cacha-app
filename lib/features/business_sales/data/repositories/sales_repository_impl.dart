@@ -18,7 +18,15 @@ class SalesRepositoryImpl implements SalesRepository {
     required String name,
     required ProductCategory category,
     required int price,
-  }) => _dataSource.createProduct(name: name, category: category, price: price);
+    String? code,
+    String? unitId,
+  }) => _dataSource.createProduct(
+    name: name,
+    category: category,
+    price: price,
+    code: code,
+    unitId: unitId,
+  );
 
   @override
   Future<Product> updateProduct(
@@ -26,12 +34,16 @@ class SalesRepositoryImpl implements SalesRepository {
     String? name,
     ProductCategory? category,
     int? price,
+    String? code,
+    String? unitId,
     bool? isActive,
   }) => _dataSource.updateProduct(
     id,
     name: name,
     category: category,
     price: price,
+    code: code,
+    unitId: unitId,
     isActive: isActive,
   );
 

@@ -63,9 +63,9 @@ class StockMovement extends Equatable {
   final String productName;
   final StockMovementType type;
 
-  /// Unidades que entran (+) o salen (−).
-  final int quantity;
-  final int stockAfter;
+  /// Cantidad que entra (+) o sale (−).
+  final double quantity;
+  final double stockAfter;
   final int? unitCost;
   final String? supplierName;
   final String? note;
@@ -104,7 +104,7 @@ class InventoryValuationItem extends Equatable {
   final String productId;
   final String productName;
   final ProductCategory category;
-  final int stock;
+  final double stock;
 
   /// Costo promedio ponderado por unidad; `null` si nunca se registró una
   /// entrada con costo.
@@ -192,20 +192,20 @@ class InventoryVariationItem extends Equatable {
   final ProductCategory category;
 
   /// Existencias justo antes del inicio del rango.
-  final int initialStock;
+  final double initialStock;
 
-  /// Unidades compradas.
-  final int entries;
+  /// Cantidad comprada.
+  final double entries;
 
-  /// Unidades vendidas (positivo).
-  final int sales;
+  /// Cantidad vendida (positivo).
+  final double sales;
 
   /// Ajustes por conteo físico (positivo o negativo).
-  final int adjustments;
+  final double adjustments;
 
-  /// Unidades devueltas por ventas anuladas.
-  final int cancellations;
-  final int finalStock;
+  /// Cantidad devuelta por ventas anuladas.
+  final double cancellations;
+  final double finalStock;
 
   /// Hubo algún movimiento en el rango.
   bool get moved =>

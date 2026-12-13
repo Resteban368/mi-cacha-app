@@ -5,6 +5,7 @@ import '../../../../core/di/injection_container.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utils/formatters.dart';
+import '../../../../core/utils/quantity_input_formatter.dart';
 import '../../../business_payments/domain/entities/payment.dart';
 import '../../../business_payments/presentation/widgets/payment_styles.dart';
 import '../../../business_reservations/domain/entities/reservation.dart';
@@ -663,7 +664,7 @@ class _ProductCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final cubit = context.read<SaleCartCubit>();
     final category = product.category;
-    return BlocSelector<SaleCartCubit, SaleCartState, (int, int?)>(
+    return BlocSelector<SaleCartCubit, SaleCartState, (double, double?)>(
       selector: (state) =>
           (state.quantityOf(product.id), state.availableOf(product)),
       builder: (context, data) {
@@ -735,7 +736,7 @@ class _ProductCard extends StatelessWidget {
                             ),
                             if (available != null && !soldOut)
                               Text(
-                                'Quedan $available',
+                                'Quedan ${product.quantityShort(available)}',
                                 key: Key('stock-${product.id}'),
                                 style: AppTypography.labelSm.copyWith(
                                   fontSize: 10,
@@ -810,11 +811,28 @@ class _ProductCard extends StatelessWidget {
                                 tooltip: 'Quitar uno',
                                 onTap: () => cubit.remove(product.id),
                               ),
-                              Text(
-                                '$quantity',
-                                style: AppTypography.bodyMd.copyWith(
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.onSurface,
+                              // Toque: escribir la cantidad exacta (0,5 kg).
+                              InkWell(
+                                key: Key('quantity-${product.id}'),
+                                borderRadius: BorderRadius.circular(6),
+                                onTap: () => _askQuantity(
+                                  context,
+                                  product: product,
+                                  current: quantity,
+                                  available: available,
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 4,
+                                  ),
+                                  child: Text(
+                                    AppFormatters.qty(quantity),
+                                    style: AppTypography.bodyMd.copyWith(
+                                      fontWeight: FontWeight.w800,
+                                      color: AppColors.onSurface,
+                                    ),
+                                  ),
                                 ),
                               ),
                               _RoundButton(
@@ -1043,75 +1061,193 @@ class _CartLines extends StatelessWidget {
           itemBuilder: (context, i) {
             final (product, quantity) = lines[i];
             final category = product.category;
-            return Container(
-              padding: const EdgeInsets.fromLTRB(10, 8, 4, 8),
-              decoration: BoxDecoration(
-                color: AppColors.surfaceContainerLowest,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.slate200),
+            return InkWell(
+              key: Key('cart-line-${product.id}'),
+              borderRadius: BorderRadius.circular(12),
+              onTap: () => _askQuantity(
+                context,
+                product: product,
+                current: quantity,
+                available: context.read<SaleCartCubit>().state.availableOf(
+                  product,
+                ),
               ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      color: category.tint,
-                      borderRadius: BorderRadius.circular(10),
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(10, 8, 4, 8),
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceContainerLowest,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.slate200),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: category.tint,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Icon(
+                        category.icon,
+                        size: 18,
+                        color: category.color,
+                      ),
                     ),
-                    child: Icon(category.icon, size: 18, color: category.color),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '$quantity × ${product.name}',
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTypography.bodySm.copyWith(
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.onSurface,
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${product.quantityShort(quantity)} × ${product.name}',
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.bodySm.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.onSurface,
+                            ),
                           ),
-                        ),
-                        Text(
-                          quantity > 1
-                              ? '${AppFormatters.cop(product.price)} c/u'
-                              : category.label,
-                          style: AppTypography.bodySm.copyWith(
-                            color: AppColors.slate400,
-                            fontSize: 11,
+                          Text(
+                            quantity > 1 || product.unit.code != 'UNIDAD'
+                                ? '${AppFormatters.cop(product.price)} '
+                                      '${product.unit.code == 'UNIDAD' ? 'c/u' : '/ ${product.unit.abbreviation}'}'
+                                : category.label,
+                            style: AppTypography.bodySm.copyWith(
+                              color: AppColors.slate400,
+                              fontSize: 11,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                  Text(
-                    AppFormatters.cop(product.price * quantity),
-                    style: AppTypography.bodySm.copyWith(
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.onSurface,
+                    Text(
+                      AppFormatters.cop((product.price * quantity).round()),
+                      style: AppTypography.bodySm.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.onSurface,
+                      ),
                     ),
-                  ),
-                  IconButton(
-                    tooltip: 'Quitar',
-                    visualDensity: VisualDensity.compact,
-                    onPressed: () => context.read<SaleCartCubit>().setQuantity(
-                      product.id,
-                      0,
+                    IconButton(
+                      tooltip: 'Quitar',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => context
+                          .read<SaleCartCubit>()
+                          .setQuantity(product.id, 0),
+                      icon: Icon(
+                        Icons.close_rounded,
+                        size: 16,
+                        color: AppColors.slate400,
+                      ),
                     ),
-                    icon: Icon(
-                      Icons.close_rounded,
-                      size: 16,
-                      color: AppColors.slate400,
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             );
           },
         );
       },
+    );
+  }
+}
+
+/// Pide la cantidad exacta de [product] (admite decimales: 0,5 kg); 0 lo
+/// quita del carrito. Respeta lo que hay en stock.
+Future<void> _askQuantity(
+  BuildContext context, {
+  required Product product,
+  required double current,
+  required double? available,
+}) async {
+  final cubit = context.read<SaleCartCubit>();
+  final value = await showDialog<double>(
+    context: context,
+    builder: (_) => _QuantityDialog(
+      product: product,
+      current: current,
+      available: available,
+    ),
+  );
+  if (value != null) cubit.setQuantity(product.id, value);
+}
+
+class _QuantityDialog extends StatefulWidget {
+  const _QuantityDialog({
+    required this.product,
+    required this.current,
+    required this.available,
+  });
+
+  final Product product;
+  final double current;
+  final double? available;
+
+  @override
+  State<_QuantityDialog> createState() => _QuantityDialogState();
+}
+
+class _QuantityDialogState extends State<_QuantityDialog> {
+  late final _controller = TextEditingController(
+    text: AppFormatters.qty(widget.current),
+  );
+  String? _error;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _apply() {
+    final value = _controller.text.trim().isEmpty
+        ? 0.0
+        : AppFormatters.parseQty(_controller.text);
+    final available = widget.available;
+    if (value == null) {
+      setState(() => _error = 'Escribe un número, con hasta 3 decimales.');
+    } else if (available != null && value > available) {
+      setState(
+        () => _error = 'Solo hay ${widget.product.quantityText(available)}.',
+      );
+    } else if (value > NewSale.maxQuantity) {
+      setState(() => _error = 'Máximo ${NewSale.maxQuantity}.');
+    } else {
+      Navigator.of(context).pop(value);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final product = widget.product;
+    return AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      title: Text(product.name),
+      content: TextField(
+        key: const Key('quantity-input'),
+        controller: _controller,
+        autofocus: true,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        inputFormatters: [quantityInputFormatter],
+        onSubmitted: (_) => _apply(),
+        decoration: InputDecoration(
+          labelText: 'Cantidad',
+          suffixText: product.unit.abbreviation,
+          helperText: widget.available == null
+              ? '0 lo quita del carrito'
+              : 'Hay ${product.quantityText(widget.available!)} · 0 lo quita',
+          errorText: _error,
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          key: const Key('quantity-apply'),
+          onPressed: _apply,
+          child: const Text('Aplicar'),
+        ),
+      ],
     );
   }
 }
@@ -1465,7 +1601,7 @@ class _Checkout extends StatelessWidget {
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
-                      '${state.units} '
+                      '${AppFormatters.qty(state.units)} '
                       '${state.units == 1 ? 'unidad' : 'unidades'}',
                       style: AppTypography.labelSm.copyWith(
                         color: AppColors.onSurface,

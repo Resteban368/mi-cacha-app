@@ -12,6 +12,7 @@ import '../../../../core/utils/cop_input_formatter.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/app_add_fab.dart';
 import '../../../../core/widgets/app_top_bar.dart';
+import '../../../../core/catalogs/domain/entities/catalog_presentation_unit.dart';
 import '../../domain/entities/product.dart';
 import '../../domain/usecases/sales_usecases.dart';
 import '../bloc/products_cubit.dart';
@@ -30,6 +31,7 @@ class ProductsPage extends StatelessWidget {
       context: context,
       builder: (_) => _ProductDialog(
         product: product,
+        units: cubit.state.units,
         onSave: (draft) => cubit.save(draft),
       ),
     );
@@ -226,9 +228,11 @@ class _ProductTile extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      active
-                          ? AppFormatters.cop(product.price)
-                          : '${AppFormatters.cop(product.price)} · Desactivado',
+                      [
+                        ?product.code,
+                        '${AppFormatters.cop(product.price)} / ${product.unit.abbreviation}',
+                        if (!active) 'Desactivado',
+                      ].join(' · '),
                       style: AppTypography.bodySm.copyWith(
                         color: AppColors.slate500,
                       ),
@@ -253,9 +257,16 @@ class _ProductTile extends StatelessWidget {
 }
 
 class _ProductDialog extends StatefulWidget {
-  const _ProductDialog({required this.onSave, this.product});
+  const _ProductDialog({
+    required this.onSave,
+    this.units = const [],
+    this.product,
+  });
 
   final Product? product;
+
+  /// Unidades activas del catálogo; vacío = no se pudo cargar (queda "Unidad").
+  final List<CatalogPresentationUnit> units;
   final Future<String?> Function(ProductDraft draft) onSave;
 
   @override
@@ -270,7 +281,20 @@ class _ProductDialogState extends State<_ProductDialog> {
       null => '',
     },
   );
+  late final _code = TextEditingController(text: widget.product?.code);
   late var _category = widget.product?.category ?? ProductCategory.otro;
+
+  /// Las activas, más la que ya tiene el producto aunque se haya desactivado.
+  late final List<CatalogPresentationUnit> _units = [
+    ...widget.units,
+    if (widget.product?.unit case final unit?
+        when unit.id.isNotEmpty && widget.units.every((u) => u.id != unit.id))
+      unit,
+  ];
+  late String? _unitId = switch (widget.product?.unit.id) {
+    final id? when id.isNotEmpty => id,
+    _ => _units.where((u) => u.code == 'UNIDAD').firstOrNull?.id,
+  };
 
   /// Mientras no la elijan a mano, la categoría sigue al nombre.
   late var _categoryTouched = widget.product != null;
@@ -286,6 +310,7 @@ class _ProductDialogState extends State<_ProductDialog> {
   @override
   void dispose() {
     _name.dispose();
+    _code.dispose();
     _price.dispose();
     super.dispose();
   }
@@ -301,6 +326,8 @@ class _ProductDialogState extends State<_ProductDialog> {
       name: _name.text,
       category: _category,
       price: CopInputFormatter.parse(_price.text),
+      code: _code.text,
+      unitId: _unitId,
     ));
     if (!mounted) return;
     if (error == null) {
@@ -371,6 +398,40 @@ class _ProductDialogState extends State<_ProductDialog> {
               ],
             ),
             const SizedBox(height: 8),
+            if (_units.isNotEmpty) ...[
+              DropdownButtonFormField<String>(
+                key: const Key('product-unit'),
+                initialValue: _unitId,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'Unidad de presentación',
+                  helperText: 'Cómo se mide: unidad, litro, kg…',
+                ),
+                items: [
+                  for (final unit in _units)
+                    DropdownMenuItem(
+                      value: unit.id,
+                      child: Text('${unit.name} (${unit.abbreviation})'),
+                    ),
+                ],
+                onChanged: (id) => setState(() => _unitId = id),
+              ),
+              const SizedBox(height: 8),
+            ],
+            TextField(
+              key: const Key('product-code'),
+              controller: _code,
+              maxLength: Product.maxCode,
+              textCapitalization: TextCapitalization.characters,
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z0-9._-]')),
+              ],
+              decoration: const InputDecoration(
+                labelText: 'Código',
+                hintText: 'Automático (P-0001)',
+                helperText: 'Opcional: tu código interno del producto',
+              ),
+            ),
             const SizedBox(height: 8),
             TextField(
               key: const Key('product-price'),
@@ -381,7 +442,7 @@ class _ProductDialogState extends State<_ProductDialog> {
                 CopInputFormatter(),
               ],
               decoration: const InputDecoration(
-                labelText: 'Precio por unidad',
+                labelText: 'Precio por unidad de presentación',
                 prefixText: r'$ ',
               ),
               onSubmitted: (_) => _submit(),

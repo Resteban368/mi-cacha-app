@@ -3,6 +3,7 @@ import 'package:mi_cancha/core/domain/entities/sport.dart';
 import 'package:mi_cancha/features/business_reservations/domain/entities/reservation.dart';
 import 'package:mi_cancha/features/business_sales/domain/entities/new_sale.dart';
 import 'package:mi_cancha/features/business_sales/domain/entities/product.dart';
+import 'package:mi_cancha/features/business_sales/domain/entities/sale.dart';
 import 'package:mi_cancha/features/business_sales/domain/repositories/sales_repository.dart';
 import 'package:mi_cancha/features/business_sales/domain/usecases/sales_usecases.dart';
 import 'package:mocktail/mocktail.dart';
@@ -109,13 +110,108 @@ void main() {
     final save = SaveProduct(_MockRepository());
     const otro = ProductCategory.otro;
     expect(
-      () => save((id: null, name: ' ', category: otro, price: 1000)),
+      () => save((
+        id: null,
+        name: ' ',
+        category: otro,
+        price: 1000,
+        code: null,
+        unitId: null,
+      )),
       throwsArgumentError,
     );
     expect(
-      () => save((id: null, name: 'Agua', category: otro, price: -1)),
+      () => save((
+        id: null,
+        name: 'Agua',
+        category: otro,
+        price: -1,
+        code: null,
+        unitId: null,
+      )),
       throwsArgumentError,
     );
+  });
+
+  test('SaveProduct valida el código y manda la unidad', () async {
+    registerFallbackValue(ProductCategory.otro);
+    final repository = _MockRepository();
+    when(
+      () => repository.createProduct(
+        name: any(named: 'name'),
+        category: any(named: 'category'),
+        price: any(named: 'price'),
+        code: any(named: 'code'),
+        unitId: any(named: 'unitId'),
+      ),
+    ).thenAnswer((_) async => const Product(id: 'p1', name: 'Hielo', price: 1));
+    final save = SaveProduct(repository);
+    const otro = ProductCategory.otro;
+
+    expect(
+      () => save((
+        id: null,
+        name: 'Hielo',
+        category: otro,
+        price: 1,
+        code: 'con espacios',
+        unitId: null,
+      )),
+      throwsArgumentError,
+    );
+
+    await save((
+      id: null,
+      name: 'Hielo',
+      category: otro,
+      price: 1,
+      code: ' hie-1 ',
+      unitId: 'u-kg',
+    ));
+    verify(
+      () => repository.createProduct(
+        name: 'Hielo',
+        category: otro,
+        price: 1,
+        code: 'HIE-1',
+        unitId: 'u-kg',
+      ),
+    ).called(1);
+
+    // Código vacío = que la API lo genere.
+    await save((
+      id: null,
+      name: 'Hielo',
+      category: otro,
+      price: 1,
+      code: '  ',
+      unitId: null,
+    ));
+    verify(
+      () => repository.createProduct(
+        name: 'Hielo',
+        category: otro,
+        price: 1,
+        code: null,
+        unitId: null,
+      ),
+    ).called(1);
+  });
+
+  test('una venta admite cantidades decimales', () async {
+    final repository = _MockRepository();
+    const sale = NewSale(quantities: {'p1': 0.5}, reservationId: 'r1');
+    when(() => repository.createSale(sale)).thenAnswer(
+      (_) async => Sale(
+        id: 's1',
+        total: 0,
+        status: SaleStatus.active,
+        createdAt: DateTime(2026),
+        items: const [],
+      ),
+    );
+    await CreateSale(repository)(sale);
+    verify(() => repository.createSale(sale)).called(1);
   });
 
   test('sugiere la categoría según el nombre', () {

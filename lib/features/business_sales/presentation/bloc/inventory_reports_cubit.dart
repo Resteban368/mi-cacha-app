@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/usecase/usecase.dart';
 import '../../domain/entities/inventory.dart';
+import '../../domain/entities/inventory_report.dart';
 import '../../domain/usecases/inventory_usecases.dart';
 import 'action_error.dart';
 
@@ -177,4 +178,47 @@ class InventoryVariationCubit extends Cubit<InventoryVariationState> {
   }
 
   void toggleOnlyMoved() => emit(state.copyWith(onlyMoved: !state.onlyMoved));
+}
+
+enum ReportDownload { idle, downloading, failure }
+
+final class InventoryReportState extends Equatable {
+  const InventoryReportState({this.status = ReportDownload.idle, this.message});
+
+  final ReportDownload status;
+
+  /// Error para mostrar si la descarga falló.
+  final String? message;
+
+  @override
+  List<Object?> get props => [status, message];
+}
+
+/// Descarga del informe de saldo o valoración (PDF o Excel).
+class InventoryReportCubit extends Cubit<InventoryReportState> {
+  InventoryReportCubit({required DownloadInventoryReport downloadReport})
+    : _download = downloadReport,
+      super(const InventoryReportState());
+
+  final DownloadInventoryReport _download;
+
+  /// El archivo, o `null` si falló (el motivo queda en [state]).
+  Future<InventoryReportFile?> download(InventoryReportParams params) async {
+    if (state.status == ReportDownload.downloading) return null;
+    emit(const InventoryReportState(status: ReportDownload.downloading));
+    InventoryReportFile? file;
+    final error = await actionError(
+      () async => file = await _download(params),
+      fallback: 'No se pudo generar el informe. Intenta de nuevo.',
+    );
+    if (isClosed) return null;
+    if (error != null) {
+      emit(
+        InventoryReportState(status: ReportDownload.failure, message: error),
+      );
+      return null;
+    }
+    emit(const InventoryReportState());
+    return file;
+  }
 }

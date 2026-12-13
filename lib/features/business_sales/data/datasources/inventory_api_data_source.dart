@@ -1,7 +1,10 @@
 import 'package:dio/dio.dart';
 
 import '../../../../core/network/api_exception.dart';
+import 'dart:typed_data';
+
 import '../../domain/entities/inventory.dart';
+import '../../domain/entities/inventory_report.dart';
 import '../../domain/repositories/inventory_repository.dart';
 import '../../domain/entities/product.dart';
 import 'sales_api_data_source.dart';
@@ -32,7 +35,7 @@ class InventoryApiDataSource implements InventoryRepository {
   @override
   Future<StockMovement> addEntry({
     required String productId,
-    required int quantity,
+    required double quantity,
     required int unitCost,
     String? supplierId,
     String? note,
@@ -56,7 +59,7 @@ class InventoryApiDataSource implements InventoryRepository {
   @override
   Future<StockMovement> adjust({
     required String productId,
-    required int stock,
+    required double stock,
     required String reason,
   }) async {
     final response = await apiCall(
@@ -72,13 +75,43 @@ class InventoryApiDataSource implements InventoryRepository {
   Future<void> configure({
     required String productId,
     required bool trackStock,
-    int? minStock,
+    double? minStock,
   }) async {
     await apiCall(
       () => _dio.patch<Map<String, dynamic>>(
         '/business/products/$productId',
         data: {'trackStock': trackStock, 'minStock': minStock},
       ),
+    );
+  }
+
+  @override
+  Future<InventoryReportFile> report({
+    required InventoryReportType type,
+    required InventoryReportFormat format,
+    bool includeSalePrice = false,
+  }) async {
+    final response = await apiCall(
+      () => _dio.get<List<int>>(
+        '$_path/report',
+        queryParameters: {
+          'type': type.apiCode,
+          'format': format.apiCode,
+          if (includeSalePrice && type == InventoryReportType.valuation)
+            'includeSalePrice': true,
+        },
+        options: Options(responseType: ResponseType.bytes),
+      ),
+    );
+    final name =
+        RegExp(
+          r'filename="?([^";]+)"?',
+        ).firstMatch(response.headers.value('content-disposition') ?? '')?[1] ??
+        'inventario.${format.apiCode}';
+    return InventoryReportFile(
+      name: name,
+      bytes: Uint8List.fromList(response.data ?? const []),
+      mimeType: format.mimeType,
     );
   }
 
@@ -143,12 +176,12 @@ class InventoryApiDataSource implements InventoryRepository {
               productId: i['productId'] as String? ?? '',
               productName: i['productName'] as String? ?? '',
               category: ProductCategory.fromApi(i['category'] as String?),
-              initialStock: _int(i['initialStock']),
-              entries: _int(i['entries']),
-              sales: _int(i['sales']),
-              adjustments: _int(i['adjustments']),
-              cancellations: _int(i['cancellations']),
-              finalStock: _int(i['finalStock']),
+              initialStock: _qty(i['initialStock']),
+              entries: _qty(i['entries']),
+              sales: _qty(i['sales']),
+              adjustments: _qty(i['adjustments']),
+              cancellations: _qty(i['cancellations']),
+              finalStock: _qty(i['finalStock']),
             ),
       ],
     );
@@ -161,6 +194,8 @@ class InventoryApiDataSource implements InventoryRepository {
       '${day.day.toString().padLeft(2, '0')}';
 
   static int _int(Object? value) => (value as num? ?? 0).round();
+
+  static double _qty(Object? value) => (value as num? ?? 0).toDouble();
 
   static InventoryValuation valuationFromJson(Map<String, dynamic> json) =>
       InventoryValuation(
@@ -182,7 +217,7 @@ class InventoryApiDataSource implements InventoryRepository {
                         category: ProductCategory.fromApi(
                           i['category'] as String?,
                         ),
-                        stock: _int(i['stock']),
+                        stock: _qty(i['stock']),
                         avgCost: (i['avgCost'] as num?)?.round(),
                         costValue: _int(i['costValue']),
                         price: _int(i['price']),
@@ -199,8 +234,8 @@ class InventoryApiDataSource implements InventoryRepository {
         productId: json['productId'] as String? ?? '',
         productName: json['productName'] as String? ?? '',
         type: StockMovementType.fromApi(json['type'] as String?),
-        quantity: (json['quantity'] as num? ?? 0).toInt(),
-        stockAfter: (json['stockAfter'] as num? ?? 0).toInt(),
+        quantity: _qty(json['quantity']),
+        stockAfter: _qty(json['stockAfter']),
         unitCost: (json['unitCost'] as num?)?.round(),
         supplierName: json['supplierName'] as String?,
         note: json['note'] as String?,

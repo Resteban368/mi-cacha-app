@@ -155,6 +155,78 @@ void main() {
     });
   });
 
+  test('el producto trae su código, su unidad y cantidades decimales', () {
+    final product = SalesApiDataSource.productFromJson({
+      'id': 'p1',
+      'code': 'HIE-1',
+      'unit': {
+        'id': 'u-kg',
+        'code': 'KILOGRAMO',
+        'name': 'Kilogramo',
+        'abbreviation': 'kg',
+      },
+      'name': 'Hielo',
+      'category': 'OTRO',
+      'price': 3000,
+      'trackStock': true,
+      'stock': 2.5,
+      'minStock': 0.5,
+      'sold': 7.25,
+    });
+    expect(product.code, 'HIE-1');
+    expect(product.unit.abbreviation, 'kg');
+    expect(product.stock, 2.5);
+    expect(product.minStock, 0.5);
+    expect(product.sold, 7.25);
+    expect(product.stockText, '2,5 kg');
+    expect(product.quantityShort(2.5), '2,5 kg');
+  });
+
+  test('un producto sin unidad queda en "Unidad"', () {
+    final product = SalesApiDataSource.productFromJson({
+      'id': 'p1',
+      'name': 'Agua',
+      'price': 2500,
+      'stock': 8,
+    });
+    expect(product.unit.code, 'UNIDAD');
+    expect(product.code, isNull);
+    expect(product.stockText, '8 und');
+    expect(product.quantityShort(8), '8');
+  });
+
+  test('crear un producto envía su código y su unidad', () async {
+    adapter.handler = (_) =>
+        (200, {'id': 'p1', 'name': 'Hielo', 'category': 'OTRO', 'price': 3000});
+    await source.createProduct(
+      name: 'Hielo',
+      category: ProductCategory.otro,
+      price: 3000,
+      code: 'HIE-1',
+      unitId: 'u-kg',
+    );
+    expect(_body(adapter.requests.single.data), {
+      'name': 'Hielo',
+      'category': 'OTRO',
+      'price': 3000,
+      'code': 'HIE-1',
+      'unitId': 'u-kg',
+    });
+  });
+
+  test('vender envía cantidades decimales', () async {
+    adapter.handler = (_) => (200, _sale());
+    await source.createSale(
+      const NewSale(quantities: {'p-hielo': 2.5}, reservationId: 'r1'),
+    );
+    expect(_body(adapter.requests.single.data), {
+      'reservationId': 'r1',
+      'items': [
+        {'productId': 'p-hielo', 'quantity': 2.5},
+      ],
+    });
+  });
+
   test('editar un producto solo envía lo que cambia', () async {
     adapter.handler = (_) =>
         (200, {'id': 'p1', 'name': 'Agua', 'price': 2500, 'isActive': false});

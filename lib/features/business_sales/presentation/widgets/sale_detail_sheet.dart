@@ -259,7 +259,7 @@ class _SaleDetailState extends State<_SaleDetail> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '${item.quantity} × ${item.productName}',
+                        '${AppFormatters.qty(item.quantity)} × ${item.productName}',
                         style: AppTypography.bodyMd.copyWith(
                           color: AppColors.onSurface,
                           fontWeight: FontWeight.w700,

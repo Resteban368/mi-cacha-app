@@ -343,6 +343,8 @@ void _initBusinessSales() {
     ..registerLazySingleton(() => GetStockMovements(sl()))
     ..registerLazySingleton(() => GetInventoryValuation(sl()))
     ..registerLazySingleton(() => GetInventoryVariation(sl()))
+    ..registerLazySingleton(() => DownloadInventoryReport(sl()))
+    ..registerFactory(() => InventoryReportCubit(downloadReport: sl()))
     ..registerFactory(() => InventoryValuationCubit(getValuation: sl()))
     ..registerFactory(() => InventoryVariationCubit(getVariation: sl()))
     ..registerLazySingleton<EmployeesRepository>(
@@ -427,6 +429,7 @@ void _initBusinessSales() {
         getProducts: sl(),
         saveProduct: sl(),
         setProductActive: sl(),
+        getCatalogs: sl(),
       ),
     );
 }

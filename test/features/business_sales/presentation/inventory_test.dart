@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mi_cancha/core/catalogs/domain/entities/catalog_presentation_unit.dart';
 import 'package:mi_cancha/core/network/api_exception.dart';
 import 'package:mi_cancha/core/session/business_modules.dart';
 import 'package:mi_cancha/core/session/write_access.dart';
@@ -63,7 +64,7 @@ const _overview = InventoryOverview(
   out: 1,
 );
 
-StockMovement _movement(int quantity, int after) => StockMovement(
+StockMovement _movement(double quantity, double after) => StockMovement(
   id: 'mv-$after',
   productId: 'p-agua',
   productName: 'Agua',
@@ -248,7 +249,7 @@ void main() {
           supplierId: null,
           note: null,
         )),
-        'Escribe cuántas unidades entran.',
+        'Escribe qué cantidad entra.',
       );
       expect(
         await cubit.adjust((productId: 'p-agua', stock: 5, reason: ' ')),
@@ -299,6 +300,68 @@ void main() {
       expect(cubit.state.quantityOf('p-hielo'), 0);
       expect(cubit.state.quantityOf('p-petos'), 50);
       expect(cubit.state.availableOf(_bibs), isNull);
+    });
+  });
+
+  group('SaleCartCubit con cantidades decimales', () {
+    const hielo = Product(
+      id: 'p-hielo-kg',
+      name: 'Hielo',
+      price: 3000,
+      trackStock: true,
+      stock: 2.5,
+      unit: CatalogPresentationUnit(
+        id: 'u-kg',
+        code: 'KILOGRAMO',
+        name: 'Kilogramo',
+        abbreviation: 'kg',
+      ),
+    );
+
+    SaleCartCubit build() {
+      final getProducts = _MockGetProducts();
+      when(() => getProducts(false)).thenAnswer((_) async => [hielo]);
+      return SaleCartCubit(
+        getProducts: getProducts,
+        createSale: _MockCreateSale(),
+      );
+    }
+
+    test('acepta medio kilo y no pasa de lo que hay', () async {
+      final cubit = build();
+      await cubit.load();
+      expect(cubit.state.availableOf(hielo), 2.5);
+
+      cubit.setQuantity('p-hielo-kg', 0.5);
+      expect(cubit.state.quantityOf('p-hielo-kg'), 0.5);
+      expect(cubit.state.total, 1500);
+
+      // Sumar de a uno llega al tope de 2,5.
+      cubit
+        ..add('p-hielo-kg')
+        ..add('p-hielo-kg')
+        ..add('p-hielo-kg');
+      expect(cubit.state.quantityOf('p-hielo-kg'), 2.5);
+      expect(cubit.state.total, 7500);
+
+      cubit.setQuantity('p-hielo-kg', 9);
+      expect(cubit.state.quantityOf('p-hielo-kg'), 2.5);
+    });
+
+    test('redondea a 3 decimales y 0 lo quita', () async {
+      final cubit = build();
+      await cubit.load();
+      cubit.setQuantity('p-hielo-kg', 0.1 + 0.2);
+      expect(cubit.state.quantityOf('p-hielo-kg'), 0.3);
+      cubit.setQuantity('p-hielo-kg', 0);
+      expect(cubit.state.isEmpty, isTrue);
+    });
+
+    test('el total redondea al peso', () async {
+      final cubit = build();
+      await cubit.load();
+      cubit.setQuantity('p-hielo-kg', 0.333);
+      expect(cubit.state.total, 999);
     });
   });
 

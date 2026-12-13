@@ -7,6 +7,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utils/cop_input_formatter.dart';
 import '../../../../core/utils/formatters.dart';
+import '../../../../core/utils/quantity_input_formatter.dart';
 import '../../domain/entities/cash_session.dart';
 import '../../domain/entities/inventory.dart';
 import '../../domain/entities/product.dart';
@@ -74,6 +75,7 @@ class _UnitsField extends StatelessWidget {
     required this.label,
     required this.fieldKey,
     this.helper,
+    this.unit = 'und',
     this.autofocus = false,
     this.onChanged,
   });
@@ -82,6 +84,9 @@ class _UnitsField extends StatelessWidget {
   final String label;
   final Key fieldKey;
   final String? helper;
+
+  /// Abreviatura de la unidad de presentación del producto (und, kg, L…).
+  final String unit;
   final bool autofocus;
   final ValueChanged<String>? onChanged;
 
@@ -90,17 +95,15 @@ class _UnitsField extends StatelessWidget {
     key: fieldKey,
     controller: controller,
     autofocus: autofocus,
-    keyboardType: TextInputType.number,
-    inputFormatters: [
-      FilteringTextInputFormatter.digitsOnly,
-      LengthLimitingTextInputFormatter(6),
-    ],
+    // Admite decimales (2,5 kg): hasta 6 enteros y 3 decimales, con coma o punto.
+    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+    inputFormatters: [quantityInputFormatter],
     onChanged: onChanged,
     style: AppTypography.headlineSm.copyWith(fontWeight: FontWeight.w800),
     decoration: InputDecoration(
       labelText: label,
       helperText: helper,
-      suffixText: 'und',
+      suffixText: unit,
     ),
   );
 }
@@ -154,10 +157,10 @@ class _ProductHeader extends StatelessWidget {
     final badgeText = !product.trackStock
         ? 'Sin control'
         : isOut
-        ? 'Agotado (0 und)'
+        ? 'Agotado (0 ${product.unit.abbreviation})'
         : isLow
-        ? 'Stock bajo (${product.stock} und)'
-        : '${product.stock} und';
+        ? 'Stock bajo (${product.stockText})'
+        : product.stockText;
 
     return Container(
       padding: const EdgeInsets.all(12),
@@ -306,7 +309,7 @@ class _EntryDialogState extends State<_EntryDialog> {
     final cost = CopInputFormatter.parse(_cost.text);
     final error = await context.read<InventoryCubit>().addEntry((
       productId: productId,
-      quantity: int.tryParse(_quantity.text) ?? 0,
+      quantity: AppFormatters.parseQty(_quantity.text) ?? 0,
       unitCost: cost,
       supplierId: _supplierId,
       note: _note.text,
@@ -325,7 +328,7 @@ class _EntryDialogState extends State<_EntryDialog> {
   @override
   Widget build(BuildContext context) {
     final products = context.read<InventoryCubit>().state.overview.items;
-    final units = int.tryParse(_quantity.text) ?? 0;
+    final units = AppFormatters.parseQty(_quantity.text) ?? 0;
     final cost = CopInputFormatter.parse(_cost.text);
 
     // Producto seleccionado actualmente
@@ -501,7 +504,7 @@ class _EntryDialogState extends State<_EntryDialog> {
                               ),
                             ),
                             trailing: Text(
-                              p.trackStock ? '${p.stock} und' : 'Sin control',
+                              p.trackStock ? p.stockText : 'Sin control',
                               style: AppTypography.labelSm.copyWith(
                                 fontWeight: FontWeight.w700,
                                 color: p.isOut
@@ -543,7 +546,8 @@ class _EntryDialogState extends State<_EntryDialog> {
             _UnitsField(
               fieldKey: const Key('entry-quantity'),
               controller: _quantity,
-              label: 'Unidades que entran',
+              label: 'Cantidad que entra',
+              unit: selectedProduct?.unit.abbreviation ?? 'und',
               autofocus: widget.product != null,
               onChanged: (_) => setState(() {}),
             ),
@@ -617,7 +621,7 @@ class _EntryDialogState extends State<_EntryDialog> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Total de la compra: ${AppFormatters.cop(units * cost)}',
+                            'Total de la compra: ${AppFormatters.cop((units * cost).round())}',
                             style: AppTypography.labelMd.copyWith(
                               color: const Color(0xFF065F46),
                               fontWeight: FontWeight.w800,
@@ -625,7 +629,7 @@ class _EntryDialogState extends State<_EntryDialog> {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            '$units und × ${AppFormatters.cop(cost)} cada una',
+                            '${AppFormatters.qty(units)} ${selectedProduct?.unit.abbreviation ?? 'und'} × ${AppFormatters.cop(cost)} cada una',
                             style: AppTypography.bodySm.copyWith(
                               fontSize: 11,
                               color: const Color(0xFF047857),
@@ -750,7 +754,9 @@ class _AdjustDialog extends StatefulWidget {
 
 class _AdjustDialogState extends State<_AdjustDialog> {
   late final _stock = TextEditingController(
-    text: widget.product.trackStock ? '${widget.product.stock}' : '',
+    text: widget.product.trackStock
+        ? AppFormatters.qty(widget.product.stock)
+        : '',
   );
   final _reason = TextEditingController();
   bool _saving = false;
@@ -778,7 +784,7 @@ class _AdjustDialogState extends State<_AdjustDialog> {
     });
     final error = await context.read<InventoryCubit>().adjust((
       productId: widget.product.id,
-      stock: int.tryParse(_stock.text) ?? 0,
+      stock: AppFormatters.parseQty(_stock.text) ?? 0,
       reason: _reason.text,
     ));
     if (!mounted) return;
@@ -794,9 +800,12 @@ class _AdjustDialogState extends State<_AdjustDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final counted = int.tryParse(_stock.text);
-    final current = widget.product.trackStock ? widget.product.stock : 0;
-    final delta = counted == null ? null : counted - current;
+    final counted = AppFormatters.parseQty(_stock.text);
+    final current = widget.product.trackStock ? widget.product.stock : 0.0;
+    // Redondeado a 3 decimales: 2,5 − 1,2 no debe verse como 1,3000000000000003.
+    final delta = counted == null
+        ? null
+        : (((counted - current) * 1000).round() / 1000);
     return AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       scrollable: true,
@@ -812,12 +821,13 @@ class _AdjustDialogState extends State<_AdjustDialog> {
             _UnitsField(
               fieldKey: const Key('adjust-stock'),
               controller: _stock,
-              label: 'Unidades que hay de verdad',
+              label: 'Cantidad que hay de verdad',
+              unit: widget.product.unit.abbreviation,
               autofocus: true,
               helper: switch (delta) {
                 null || 0 => null,
-                > 0 => 'Sobran $delta respecto al sistema',
-                _ => 'Faltan ${-delta} respecto al sistema',
+                > 0 => 'Sobran ${AppFormatters.qty(delta)} respecto al sistema',
+                _ => 'Faltan ${AppFormatters.qty(-delta)} respecto al sistema',
               },
               onChanged: (_) => setState(() {}),
             ),
@@ -881,7 +891,10 @@ class _AlertDialog extends StatefulWidget {
 class _AlertDialogState extends State<_AlertDialog> {
   late bool _track = widget.product.trackStock;
   late final _min = TextEditingController(
-    text: widget.product.minStock?.toString() ?? '',
+    text: switch (widget.product.minStock) {
+      final min? => AppFormatters.qty(min),
+      null => '',
+    },
   );
   bool _saving = false;
   String? _error;
@@ -901,7 +914,7 @@ class _AlertDialogState extends State<_AlertDialog> {
     final error = await context.read<InventoryCubit>().configure((
       productId: widget.product.id,
       trackStock: _track,
-      minStock: _min.text.isEmpty ? null : int.tryParse(_min.text),
+      minStock: _min.text.isEmpty ? null : AppFormatters.parseQty(_min.text),
     ));
     if (!mounted) return;
     if (error == null) {
@@ -943,6 +956,7 @@ class _AlertDialogState extends State<_AlertDialog> {
                 fieldKey: const Key('alert-min'),
                 controller: _min,
                 label: 'Avisar cuando queden (opcional)',
+                unit: widget.product.unit.abbreviation,
                 helper: 'Vacío = solo avisa cuando se agote',
               ),
             ],
@@ -1167,14 +1181,14 @@ class _MovementTile extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
-                '${positive ? '+' : '−'}${m.quantity.abs()}',
+                '${positive ? '+' : '−'}${AppFormatters.qty(m.quantity.abs())}',
                 style: AppTypography.labelLg.copyWith(
                   fontWeight: FontWeight.w800,
                   color: positive ? AppColors.emerald600 : AppColors.statusDue,
                 ),
               ),
               Text(
-                'Quedan ${m.stockAfter}',
+                'Quedan ${AppFormatters.qty(m.stockAfter)}',
                 style: AppTypography.labelSm.copyWith(
                   fontSize: 10,
                   color: AppColors.slate500,
@@ -1285,7 +1299,7 @@ class _SelectProductForAdjustDialogState
                           ),
                           subtitle: Text(
                             p.trackStock
-                                ? 'Stock actual: ${p.stock} und'
+                                ? 'Stock actual: ${p.stockText}'
                                 : 'Sin control de stock',
                             style: AppTypography.bodySm.copyWith(
                               fontSize: 11,

@@ -1,5 +1,7 @@
 import 'package:equatable/equatable.dart';
 
+import '../../../../core/utils/formatters.dart';
+
 /// Estado de una venta (fijo en la plataforma).
 enum SaleStatus {
   active('ACTIVE'),
@@ -30,7 +32,9 @@ class SaleItem extends Equatable {
   final String? productId;
   final String productName;
   final int unitPrice;
-  final int quantity;
+
+  /// En la unidad de presentación del producto (admite decimales: 0,5 kg).
+  final double quantity;
   final int subtotal;
 
   @override
@@ -108,8 +112,9 @@ class Sale extends Equatable {
   bool get isPaid => paymentMethod != null || reservationPaid;
 
   /// `12 × Gatorade · 6 × Agua`
-  String get itemsLabel =>
-      items.map((i) => '${i.quantity} × ${i.productName}').join(' · ');
+  String get itemsLabel => items
+      .map((i) => '${AppFormatters.qty(i.quantity)} × ${i.productName}')
+      .join(' · ');
 
   @override
   List<Object?> get props => [

@@ -9,6 +9,27 @@ void main() {
     expect(AppFormatters.cop(1250000), r'$1.250.000');
   });
 
+  test('qty usa coma decimal y no deja ceros de sobra', () {
+    expect(AppFormatters.qty(24), '24');
+    expect(AppFormatters.qty(24.0), '24');
+    expect(AppFormatters.qty(2.5), '2,5');
+    expect(AppFormatters.qty(0.125), '0,125');
+    expect(AppFormatters.qty(0), '0');
+    expect(AppFormatters.qty(100), '100');
+    expect(AppFormatters.qty(1.2000000000000002), '1,2');
+  });
+
+  test('parseQty acepta coma o punto y hasta 3 decimales', () {
+    expect(AppFormatters.parseQty('2,5'), 2.5);
+    expect(AppFormatters.parseQty('2.5'), 2.5);
+    expect(AppFormatters.parseQty(' 12 '), 12);
+    expect(AppFormatters.parseQty('0,125'), 0.125);
+    expect(AppFormatters.parseQty('1,2345'), isNull);
+    expect(AppFormatters.parseQty('abc'), isNull);
+    expect(AppFormatters.parseQty('-1'), isNull);
+    expect(AppFormatters.parseQty(''), isNull);
+  });
+
   test('copCompact abrevia miles y millones', () {
     expect(AppFormatters.copCompact(640000), r'$640K');
     expect(AppFormatters.copCompact(2000000), r'$2M');

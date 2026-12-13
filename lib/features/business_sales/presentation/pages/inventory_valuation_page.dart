@@ -306,7 +306,7 @@ class _CategoryCard extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          '${item.stock} und · Costo prom. '
+                          '${AppFormatters.qty(item.stock)} · Costo prom. '
                           '${item.avgCost == null ? 'sin registrar' : AppFormatters.cop(item.avgCost!)}'
                           ' · Precio ${AppFormatters.cop(item.price)}',
                           style: muted,

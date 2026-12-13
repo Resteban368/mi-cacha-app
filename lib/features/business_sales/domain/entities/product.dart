@@ -1,5 +1,8 @@
 import 'package:equatable/equatable.dart';
 
+import '../../../../core/catalogs/domain/entities/catalog_presentation_unit.dart';
+import '../../../../core/utils/formatters.dart';
+
 /// Categoría de un producto (fija en la plataforma): define su ícono.
 enum ProductCategory {
   agua('AGUA', 'Agua'),
@@ -71,6 +74,8 @@ class Product extends Equatable {
     required this.id,
     required this.name,
     required this.price,
+    this.code,
+    this.unit = CatalogPresentationUnit.unidad,
     this.category = ProductCategory.otro,
     this.isActive = true,
     this.sold = 0,
@@ -81,22 +86,44 @@ class Product extends Equatable {
 
   static const maxName = 60;
 
+  /// Código interno: letras, números, punto, guion y guion bajo (hasta 30).
+  static final codePattern = RegExp(r'^[A-Z0-9][A-Z0-9._-]{0,29}$');
+  static const maxCode = 30;
+
   final String id;
+
+  /// Código interno (SKU); la API lo genera (`P-0001`) si no se escribe.
+  final String? code;
   final String name;
+
+  /// Unidad de presentación (unidad, litro, kg…).
+  final CatalogPresentationUnit unit;
   final ProductCategory category;
 
   /// Precio por unidad en pesos colombianos (COP), sin decimales.
   final int price;
   final bool isActive;
 
-  /// Unidades vendidas en los últimos 30 días.
-  final int sold;
+  /// Cantidad vendida en los últimos 30 días.
+  final double sold;
 
   /// Inventario: si se controlan sus existencias, cuántas hay y el mínimo
   /// para la alerta (`null` = sin alerta).
   final bool trackStock;
-  final int stock;
-  final int? minStock;
+  final double stock;
+  final double? minStock;
+
+  /// `2,5 kg`, `24 und`.
+  String quantityText(double value) =>
+      '${AppFormatters.qty(value)} ${unit.abbreviation}';
+
+  /// Como [quantityText] pero sin "und" cuando es la unidad por defecto
+  /// (`24`, `2,5 kg`): para listas donde "und" sobra.
+  String quantityShort(double value) =>
+      unit.code == 'UNIDAD' ? AppFormatters.qty(value) : quantityText(value);
+
+  /// Existencias con su unidad.
+  String get stockText => quantityText(stock);
 
   bool get isOut => trackStock && stock <= 0;
 
@@ -107,6 +134,8 @@ class Product extends Equatable {
   @override
   List<Object?> get props => [
     id,
+    code,
+    unit,
     name,
     category,
     price,

@@ -9,6 +9,8 @@ abstract interface class SalesDataSource {
     required String name,
     required ProductCategory category,
     required int price,
+    String? code,
+    String? unitId,
   });
 
   Future<Product> updateProduct(
@@ -16,6 +18,8 @@ abstract interface class SalesDataSource {
     String? name,
     ProductCategory? category,
     int? price,
+    String? code,
+    String? unitId,
     bool? isActive,
   });
 

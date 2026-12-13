@@ -1,5 +1,6 @@
 import '../../../../core/usecase/usecase.dart';
 import '../entities/inventory.dart';
+import '../entities/inventory_report.dart';
 import '../repositories/inventory_repository.dart';
 
 class GetInventory implements UseCase<InventoryOverview, NoParams> {
@@ -13,7 +14,7 @@ class GetInventory implements UseCase<InventoryOverview, NoParams> {
 
 typedef StockEntryParams = ({
   String productId,
-  int quantity,
+  double quantity,
   int unitCost,
   String? supplierId,
   String? note,
@@ -30,10 +31,10 @@ class AddStockEntry implements UseCase<StockMovement, StockEntryParams> {
   @override
   Future<StockMovement> call(StockEntryParams params) {
     if (params.quantity <= 0) {
-      throw ArgumentError('Escribe cuántas unidades entran.');
+      throw ArgumentError('Escribe qué cantidad entra.');
     }
     if (params.quantity > maxUnits) {
-      throw ArgumentError('Máximo $maxUnits unidades por entrada.');
+      throw ArgumentError('Máximo $maxUnits por entrada.');
     }
     if (params.unitCost < 0) {
       throw ArgumentError('El costo no puede ser negativo.');
@@ -48,7 +49,7 @@ class AddStockEntry implements UseCase<StockMovement, StockEntryParams> {
   }
 }
 
-typedef StockAdjustParams = ({String productId, int stock, String reason});
+typedef StockAdjustParams = ({String productId, double stock, String reason});
 
 /// Ajuste por conteo físico.
 class AdjustStock implements UseCase<StockMovement, StockAdjustParams> {
@@ -75,7 +76,7 @@ class AdjustStock implements UseCase<StockMovement, StockAdjustParams> {
 typedef StockConfigParams = ({
   String productId,
   bool trackStock,
-  int? minStock,
+  double? minStock,
 });
 
 /// Control de stock de un producto y su alerta de stock bajo.
@@ -160,4 +161,29 @@ class GetInventoryVariation
       productId: params.productId,
     );
   }
+}
+
+typedef InventoryReportParams = ({
+  InventoryReportType type,
+  InventoryReportFormat format,
+  bool includeSalePrice,
+});
+
+/// Descarga el informe de inventario (saldo o valoración) en PDF o Excel.
+class DownloadInventoryReport
+    implements UseCase<InventoryReportFile, InventoryReportParams> {
+  const DownloadInventoryReport(this._repository);
+
+  final InventoryRepository _repository;
+
+  @override
+  Future<InventoryReportFile> call(InventoryReportParams params) =>
+      _repository.report(
+        type: params.type,
+        format: params.format,
+        // El precio de venta solo existe en la valoración.
+        includeSalePrice:
+            params.includeSalePrice &&
+            params.type == InventoryReportType.valuation,
+      );
 }

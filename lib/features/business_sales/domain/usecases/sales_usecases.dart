@@ -20,9 +20,15 @@ typedef ProductDraft = ({
   String name,
   ProductCategory category,
   int price,
+
+  /// Código interno; vacío o `null` = la API lo genera (`P-0001`).
+  String? code,
+
+  /// Id de la unidad de presentación; `null` = la de por defecto (Unidad).
+  String? unitId,
 });
 
-/// Crea el producto o, con `id`, cambia su nombre y precio.
+/// Crea el producto o, con `id`, cambia sus datos.
 class SaveProduct implements UseCase<Product, ProductDraft> {
   const SaveProduct(this._repository);
 
@@ -40,17 +46,29 @@ class SaveProduct implements UseCase<Product, ProductDraft> {
     if (draft.price < 0) {
       throw ArgumentError('El precio no puede ser negativo.');
     }
+    final code = draft.code?.trim().toUpperCase();
+    if (code != null &&
+        code.isNotEmpty &&
+        !Product.codePattern.hasMatch(code)) {
+      throw ArgumentError(
+        'El código solo admite letras, números, punto, guion y guion bajo.',
+      );
+    }
     return switch (draft.id) {
       final id? => _repository.updateProduct(
         id,
         name: name,
         category: draft.category,
         price: draft.price,
+        code: code == null || code.isEmpty ? null : code,
+        unitId: draft.unitId,
       ),
       null => _repository.createProduct(
         name: name,
         category: draft.category,
         price: draft.price,
+        code: code == null || code.isEmpty ? null : code,
+        unitId: draft.unitId,
       ),
     };
   }
@@ -92,9 +110,7 @@ class CreateSale implements UseCase<Sale, NewSale> {
       );
     }
     if (lines.any((e) => e.value > NewSale.maxQuantity)) {
-      throw ArgumentError(
-        'Máximo ${NewSale.maxQuantity} unidades por producto.',
-      );
+      throw ArgumentError('Máximo ${NewSale.maxQuantity} por producto.');
     }
     if (sale.isWalkIn && sale.paymentMethod == null) {
       throw ArgumentError('Elige cómo te pagaron.');

@@ -37,6 +37,24 @@ abstract final class AppFormatters {
     return '${value < 0 ? '-' : ''}\$$buffer';
   }
 
+  /// Cantidad con hasta 3 decimales y coma decimal, sin ceros de sobra:
+  /// `24` → `24`, `2.5` → `2,5`, `0.125` → `0,125`.
+  static String qty(num value) {
+    var text = value.toStringAsFixed(3);
+    if (text.contains('.')) {
+      text = text.replaceFirst(RegExp(r'\.?0+$'), '');
+    }
+    return text.replaceAll('.', ',');
+  }
+
+  /// Lo contrario de [qty]: acepta coma o punto decimal. `null` si no es un
+  /// número (o si trae más de 3 decimales, que la API no guarda).
+  static double? parseQty(String text) {
+    final clean = text.trim().replaceAll(',', '.');
+    if (!RegExp(r'^\d+(\.\d{1,3})?$').hasMatch(clean)) return null;
+    return double.tryParse(clean);
+  }
+
   /// Formato compacto para indicadores: `640000` → `$640K`, `1250000` → `$1,3M`.
   static String copCompact(int value) {
     if (value >= 1000000) {

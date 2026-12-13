@@ -37,16 +37,16 @@ final class SaleCartState extends Equatable {
 
   final SaleCartLoad load;
 
-  /// Unidades disponibles para vender de [product]: su stock si lo
+  /// Cantidad disponible para vender de [product]: su stock si lo
   /// controla, `null` (sin límite) si no.
-  int? availableOf(Product product) =>
+  double? availableOf(Product product) =>
       product.trackStock ? (product.stock < 0 ? 0 : product.stock) : null;
 
   /// Productos activos, por nombre.
   final List<Product> products;
 
-  /// Unidades elegidas por id de producto (solo las mayores a cero).
-  final Map<String, int> quantities;
+  /// Cantidad elegida por id de producto (solo las mayores a cero).
+  final Map<String, double> quantities;
 
   /// `code` del método de pago (venta suelta o consumo cobrado ya).
   final String paymentMethod;
@@ -76,7 +76,7 @@ final class SaleCartState extends Equatable {
   /// Venta registrada.
   final Sale? sale;
 
-  int quantityOf(String productId) => quantities[productId] ?? 0;
+  double quantityOf(String productId) => quantities[productId] ?? 0;
 
   /// Productos que muestra la cuadrícula (mantiene el orden de más vendidos).
   List<Product> get visibleProducts {
@@ -101,17 +101,18 @@ final class SaleCartState extends Equatable {
     };
   }
 
-  int get units => quantities.values.fold(0, (sum, q) => sum + q);
+  /// Suma de cantidades (mezcla unidades: solo sirve de resumen).
+  double get units => quantities.values.fold(0.0, (sum, q) => sum + q);
 
   int get total =>
-      products.fold(0, (sum, p) => sum + p.price * quantityOf(p.id));
+      products.fold(0, (sum, p) => sum + (p.price * quantityOf(p.id)).round());
 
   bool get isEmpty => quantities.isEmpty;
 
   SaleCartState copyWith({
     SaleCartLoad? load,
     List<Product>? products,
-    Map<String, int>? quantities,
+    Map<String, double>? quantities,
     String? paymentMethod,
     bool? chargeNow,
     String? query,
@@ -237,16 +238,17 @@ class SaleCartCubit extends Cubit<SaleCartState> {
   void remove(String productId) =>
       setQuantity(productId, state.quantityOf(productId) - 1);
 
-  void setQuantity(String productId, int quantity) {
+  void setQuantity(String productId, double quantity) {
     if (state.submit == SaleCartSubmit.sending) return;
-    var max = NewSale.maxQuantity;
+    var max = NewSale.maxQuantity.toDouble();
     for (final p in state.products) {
       if (p.id != productId) continue;
       if (state.availableOf(p) case final available?) {
         if (available < max) max = available;
       }
     }
-    final value = quantity.clamp(0, max);
+    // 3 decimales: es lo que guarda la API (0,1 + 0,2 no debe quedar en 0,30000000000000004).
+    final value = (quantity.clamp(0, max) * 1000).round() / 1000;
     final quantities = Map.of(state.quantities);
     if (value == 0) {
       quantities.remove(productId);

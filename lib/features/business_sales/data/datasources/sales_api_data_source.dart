@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/session/active_cash_register.dart';
 import '../../domain/entities/new_sale.dart';
+import '../../../../core/catalogs/domain/entities/catalog_presentation_unit.dart';
 import '../../domain/entities/product.dart';
 import '../../domain/entities/sale.dart';
 import 'sales_data_source.dart';
@@ -41,11 +42,19 @@ class SalesApiDataSource implements SalesDataSource {
     required String name,
     required ProductCategory category,
     required int price,
+    String? code,
+    String? unitId,
   }) async {
     final response = await apiCall(
       () => _dio.post<Map<String, dynamic>>(
         _products,
-        data: {'name': name, 'category': category.apiCode, 'price': price},
+        data: {
+          'name': name,
+          'category': category.apiCode,
+          'price': price,
+          'code': ?code,
+          'unitId': ?unitId,
+        },
       ),
     );
     return productFromJson(response.data!);
@@ -57,6 +66,8 @@ class SalesApiDataSource implements SalesDataSource {
     String? name,
     ProductCategory? category,
     int? price,
+    String? code,
+    String? unitId,
     bool? isActive,
   }) async {
     final response = await apiCall(
@@ -66,6 +77,8 @@ class SalesApiDataSource implements SalesDataSource {
           'name': ?name,
           'category': ?category?.apiCode,
           'price': ?price,
+          'code': ?code,
+          'unitId': ?unitId,
           'isActive': ?isActive,
         },
       ),
@@ -136,14 +149,19 @@ class SalesApiDataSource implements SalesDataSource {
 
   static Product productFromJson(Map<String, dynamic> json) => Product(
     id: json['id'] as String,
+    code: json['code'] as String?,
+    unit: switch (json['unit']) {
+      final Map<String, dynamic> unit => CatalogPresentationUnit.fromJson(unit),
+      _ => CatalogPresentationUnit.unidad,
+    },
     name: json['name'] as String,
     category: ProductCategory.fromApi(json['category'] as String?),
     price: _money(json['price']),
     isActive: json['isActive'] as bool? ?? true,
-    sold: (json['sold'] as num? ?? 0).toInt(),
+    sold: (json['sold'] as num? ?? 0).toDouble(),
     trackStock: json['trackStock'] as bool? ?? false,
-    stock: (json['stock'] as num? ?? 0).toInt(),
-    minStock: (json['minStock'] as num?)?.toInt(),
+    stock: (json['stock'] as num? ?? 0).toDouble(),
+    minStock: (json['minStock'] as num?)?.toDouble(),
   );
 
   /// También lo usan las reservas para sus consumos.
@@ -167,7 +185,7 @@ class SalesApiDataSource implements SalesDataSource {
             productId: line['productId'] as String?,
             productName: line['productName'] as String? ?? '',
             unitPrice: _money(line['unitPrice']),
-            quantity: (line['quantity'] as num? ?? 0).toInt(),
+            quantity: (line['quantity'] as num? ?? 0).toDouble(),
             subtotal: _money(line['subtotal']),
           ),
     ],

@@ -213,7 +213,8 @@ class _VariationTable extends StatelessWidget {
 
   final List<InventoryVariationItem> rows;
 
-  static String _signed(int value) => value > 0 ? '+$value' : '$value';
+  static String _signed(double value) =>
+      value > 0 ? '+${AppFormatters.qty(value)}' : AppFormatters.qty(value);
 
   @override
   Widget build(BuildContext context) {
@@ -226,15 +227,16 @@ class _VariationTable extends StatelessWidget {
       numeric: numeric,
       label: Text(label.toUpperCase(), style: head),
     );
-    DataCell number(int value, {Color? color, bool strong = false}) => DataCell(
-      Text(
-        '$value',
-        style: cell.copyWith(
-          color: color,
-          fontWeight: strong ? FontWeight.w800 : null,
-        ),
-      ),
-    );
+    DataCell number(double value, {Color? color, bool strong = false}) =>
+        DataCell(
+          Text(
+            AppFormatters.qty(value),
+            style: cell.copyWith(
+              color: color,
+              fontWeight: strong ? FontWeight.w800 : null,
+            ),
+          ),
+        );
     return Container(
       key: const Key('variation-table'),
       decoration: BoxDecoration(
@@ -271,7 +273,7 @@ class _VariationTable extends StatelessWidget {
                   number(r.entries, color: AppColors.emerald600),
                   DataCell(
                     Text(
-                      r.sales == 0 ? '0' : '−${r.sales}',
+                      r.sales == 0 ? '0' : '−${AppFormatters.qty(r.sales)}',
                       style: cell.copyWith(color: AppColors.statusDue),
                     ),
                   ),

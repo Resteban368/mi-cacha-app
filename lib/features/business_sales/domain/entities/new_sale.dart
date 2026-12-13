@@ -16,8 +16,8 @@ class NewSale extends Equatable {
   static const maxItems = 30;
   static const maxQuantity = 999;
 
-  /// Unidades por id de producto.
-  final Map<String, int> quantities;
+  /// Cantidad por id de producto, en su unidad de presentación.
+  final Map<String, double> quantities;
   final String? reservationId;
 
   /// `code` del catálogo de métodos de pago (solo en una venta suelta).

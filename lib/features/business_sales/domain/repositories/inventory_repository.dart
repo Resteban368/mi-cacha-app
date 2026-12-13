@@ -1,4 +1,5 @@
 import '../entities/inventory.dart';
+import '../entities/inventory_report.dart';
 
 abstract interface class InventoryRepository {
   Future<InventoryOverview> overview();
@@ -7,7 +8,7 @@ abstract interface class InventoryRepository {
   /// [unitCost].
   Future<StockMovement> addEntry({
     required String productId,
-    required int quantity,
+    required double quantity,
     required int unitCost,
     String? supplierId,
     String? note,
@@ -16,7 +17,7 @@ abstract interface class InventoryRepository {
   /// Ajuste por conteo físico: deja el stock en [stock].
   Future<StockMovement> adjust({
     required String productId,
-    required int stock,
+    required double stock,
     required String reason,
   });
 
@@ -24,7 +25,7 @@ abstract interface class InventoryRepository {
   Future<void> configure({
     required String productId,
     required bool trackStock,
-    int? minStock,
+    double? minStock,
   });
 
   /// Valor actual del inventario, por categoría.
@@ -36,6 +37,14 @@ abstract interface class InventoryRepository {
     required DateTime from,
     required DateTime to,
     String? productId,
+  });
+
+  /// Descarga el informe de saldo o de valoración en PDF o Excel.
+  /// [includeSalePrice] solo aplica a la valoración.
+  Future<InventoryReportFile> report({
+    required InventoryReportType type,
+    required InventoryReportFormat format,
+    bool includeSalePrice = false,
   });
 
   /// Historial (de un producto o de todos), más reciente primero.

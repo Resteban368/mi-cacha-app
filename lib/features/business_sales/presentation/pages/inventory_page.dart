@@ -15,6 +15,7 @@ import '../../domain/entities/inventory.dart';
 import '../../domain/entities/product.dart';
 import '../bloc/inventory_cubit.dart';
 import '../widgets/inventory_dialogs.dart';
+import '../widgets/inventory_report_dialog.dart';
 import '../widgets/product_category_style.dart';
 import '../widgets/sales_module_locked.dart';
 
@@ -211,7 +212,7 @@ class _HeaderSection extends StatelessWidget {
     // Suma del valor total en inventario para productos con control de stock.
     final totalValuation = overview.items.fold<int>(
       0,
-      (sum, p) => p.trackStock ? sum + (p.price * p.stock) : sum,
+      (sum, p) => p.trackStock ? sum + (p.price * p.stock).round() : sum,
     );
 
     return Column(
@@ -405,6 +406,12 @@ class _HeroPitchBanner extends StatelessWidget {
                               context.go(AppRoutes.businessInventoryVariation),
                           icon: Icons.stacked_line_chart_rounded,
                           label: 'Variación',
+                        ),
+                        _GlassHeroButton(
+                          key: const Key('inventory-report'),
+                          onPressed: () => showInventoryReportDialog(context),
+                          icon: Icons.download_rounded,
+                          label: 'Descargar informe',
                         ),
                         // Botón Ajuste Rápido
                         if (canWrite)
@@ -629,7 +636,7 @@ class _KpiMetricsGrid extends StatelessWidget {
           hasAlertPulse: overview.low > 0,
           valueColor: const Color(0xFF92400E),
           bottomLeft: firstLow != null
-              ? '${firstLow.name} (${firstLow.stock} und)'
+              ? '${firstLow.name} (${firstLow.stockText})'
               : 'Sin alertas pendientes',
           bottomLeftIcon: firstLow != null ? Icons.warning_amber_rounded : null,
           bottomRight: firstLow != null ? 'Pedir hoy' : 'Al día',
@@ -1402,7 +1409,7 @@ class _ProductStockTile extends StatelessWidget {
                                         borderRadius: BorderRadius.circular(4),
                                       ),
                                       child: Text(
-                                        'Mínimo: ${p.minStock} und',
+                                        'Mínimo: ${p.quantityText(p.minStock!)}',
                                         style: AppTypography.bodySm.copyWith(
                                           fontSize: 11,
                                           fontWeight: isLow
@@ -1583,7 +1590,7 @@ class _StockMetricAndActions extends StatelessWidget {
                 textBaseline: TextBaseline.alphabetic,
                 children: [
                   Text(
-                    '${p.stock}',
+                    AppFormatters.qty(p.stock),
                     key: Key('inventory-stock-${p.id}'),
                     style: AppTypography.headlineSm.copyWith(
                       fontWeight: FontWeight.w800,
