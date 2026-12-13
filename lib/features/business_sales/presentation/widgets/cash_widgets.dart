@@ -13,6 +13,7 @@ import '../../domain/entities/cash_session.dart';
 import '../../domain/repositories/cash_repository.dart';
 import '../../domain/usecases/cash_usecases.dart';
 import '../bloc/cash_cubit.dart';
+import 'cash_limit_widgets.dart';
 import 'cash_receipt.dart';
 import 'supplier_dialog.dart';
 
@@ -167,134 +168,164 @@ class CashBanner extends StatelessWidget {
             color: _ink,
             borderRadius: BorderRadius.circular(16),
           ),
-          child: Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 16,
-            runSpacing: 14,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 640),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 46,
-                      height: 46,
-                      decoration: BoxDecoration(
-                        color: AppColors.brandTeal.withValues(alpha: 0.25),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: AppColors.brandTeal.withValues(alpha: 0.5),
-                        ),
-                      ),
-                      child: Icon(
-                        session == null
-                            ? Icons.lock_outline_rounded
-                            : Icons.verified_user_outlined,
-                        color: const Color(0xFFCCFF00),
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    Flexible(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            title,
-                            style: AppTypography.labelLg.copyWith(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            text,
-                            style: AppTypography.bodySm.copyWith(
-                              color: const Color(0xFFCBD5E1),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
               Wrap(
-                spacing: 10,
-                runSpacing: 10,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 16,
+                runSpacing: 14,
                 children: [
-                  history,
-                  if (session != null && canWrite)
-                    OutlinedButton.icon(
-                      key: const Key('cash-expense'),
-                      onPressed: () => showCashExpenseDialog(context),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.white,
-                        side: const BorderSide(color: Color(0xFF334155)),
-                        backgroundColor: const Color(0xFF1E293B),
-                        minimumSize: const Size(0, 44),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 640),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 46,
+                          height: 46,
+                          decoration: BoxDecoration(
+                            color: AppColors.brandTeal.withValues(alpha: 0.25),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: AppColors.brandTeal.withValues(alpha: 0.5),
+                            ),
+                          ),
+                          child: Icon(
+                            session == null
+                                ? Icons.lock_outline_rounded
+                                : Icons.verified_user_outlined,
+                            color: const Color(0xFFCCFF00),
+                          ),
                         ),
-                      ),
-                      icon: const Icon(Icons.local_shipping_outlined, size: 18),
-                      label: const Text('Pago a proveedor'),
-                    ),
-                  if (session != null && canWrite)
-                    OutlinedButton.icon(
-                      key: const Key('cash-movement'),
-                      onPressed: () => showCashMovementDialog(context),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.white,
-                        side: const BorderSide(color: Color(0xFF334155)),
-                        backgroundColor: const Color(0xFF1E293B),
-                        minimumSize: const Size(0, 44),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      icon: const Icon(Icons.swap_vert_rounded, size: 18),
-                      label: const Text('Ingreso / retiro'),
-                    ),
-                  ?primary,
-                  if (canWrite &&
-                      (onManageRegisters != null || onManageEmployees != null))
-                    PopupMenuButton<String>(
-                      key: const Key('cash-more'),
-                      tooltip: 'Cajas y cajeros',
-                      iconColor: Colors.white,
-                      onSelected: (value) => switch (value) {
-                        'registers' => onManageRegisters?.call(),
-                        'employees' => onManageEmployees?.call(),
-                        _ => null,
-                      },
-                      itemBuilder: (_) => [
-                        if (onManageRegisters != null)
-                          const PopupMenuItem(
-                            value: 'registers',
-                            child: ListTile(
-                              leading: Icon(Icons.point_of_sale_rounded),
-                              title: Text('Crear cajas con cajero'),
-                              subtitle: Text(
-                                'Varias cajas, cada una con su turno',
+                        const SizedBox(width: 14),
+                        Flexible(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                title,
+                                style: AppTypography.labelLg.copyWith(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w800,
+                                ),
                               ),
-                            ),
+                              const SizedBox(height: 2),
+                              Text(
+                                text,
+                                style: AppTypography.bodySm.copyWith(
+                                  color: const Color(0xFFCBD5E1),
+                                ),
+                              ),
+                            ],
                           ),
-                        if (onManageEmployees != null)
-                          const PopupMenuItem(
-                            value: 'employees',
-                            child: ListTile(
-                              leading: Icon(Icons.badge_outlined),
-                              title: Text('Cajeros'),
-                              subtitle: Text('Cédula y PIN de cada cajero'),
-                            ),
-                          ),
+                        ),
                       ],
                     ),
+                  ),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: [
+                      history,
+                      if (canWrite && maybeCashLimitCubit(context) != null)
+                        OutlinedButton.icon(
+                          key: const Key('cash-limit-config'),
+                          onPressed: () => showCashLimitDialog(context),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Colors.white,
+                            side: const BorderSide(color: Color(0xFF334155)),
+                            backgroundColor: const Color(0xFF1E293B),
+                            minimumSize: const Size(0, 44),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          icon: const Icon(Icons.savings_outlined, size: 18),
+                          label: const Text('Tope de caja'),
+                        ),
+                      if (session != null && canWrite)
+                        OutlinedButton.icon(
+                          key: const Key('cash-expense'),
+                          onPressed: () => showCashExpenseDialog(context),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Colors.white,
+                            side: const BorderSide(color: Color(0xFF334155)),
+                            backgroundColor: const Color(0xFF1E293B),
+                            minimumSize: const Size(0, 44),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          icon: const Icon(
+                            Icons.local_shipping_outlined,
+                            size: 18,
+                          ),
+                          label: const Text('Pago a proveedor'),
+                        ),
+                      if (session != null && canWrite)
+                        OutlinedButton.icon(
+                          key: const Key('cash-movement'),
+                          onPressed: () => showCashMovementDialog(context),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Colors.white,
+                            side: const BorderSide(color: Color(0xFF334155)),
+                            backgroundColor: const Color(0xFF1E293B),
+                            minimumSize: const Size(0, 44),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          icon: const Icon(Icons.swap_vert_rounded, size: 18),
+                          label: const Text('Ingreso / retiro'),
+                        ),
+                      ?primary,
+                      if (canWrite &&
+                          (onManageRegisters != null ||
+                              onManageEmployees != null))
+                        PopupMenuButton<String>(
+                          key: const Key('cash-more'),
+                          tooltip: 'Cajas y cajeros',
+                          iconColor: Colors.white,
+                          onSelected: (value) => switch (value) {
+                            'registers' => onManageRegisters?.call(),
+                            'employees' => onManageEmployees?.call(),
+                            _ => null,
+                          },
+                          itemBuilder: (_) => [
+                            if (onManageRegisters != null)
+                              const PopupMenuItem(
+                                value: 'registers',
+                                child: ListTile(
+                                  leading: Icon(Icons.point_of_sale_rounded),
+                                  title: Text('Crear cajas con cajero'),
+                                  subtitle: Text(
+                                    'Varias cajas, cada una con su turno',
+                                  ),
+                                ),
+                              ),
+                            if (onManageEmployees != null)
+                              const PopupMenuItem(
+                                value: 'employees',
+                                child: ListTile(
+                                  leading: Icon(Icons.badge_outlined),
+                                  title: Text('Cajeros'),
+                                  subtitle: Text('Cédula y PIN de cada cajero'),
+                                ),
+                              ),
+                          ],
+                        ),
+                    ],
+                  ),
                 ],
               ),
+              if (session != null)
+                CashLimitNotice(
+                  cash: session.expectedCash,
+                  onPickup: () => showCashMovementDialog(context),
+                ),
             ],
           ),
         );
@@ -1601,15 +1632,23 @@ Future<bool> showCashMovementDialog(
 
 /// Formulario de ingreso o retiro; [onSubmit] lo registra y devuelve el
 /// error, o `null`. Devuelve `true` si se registró.
+///
+/// Con [onlyWithdrawal] solo se puede registrar un retiro (la recogida de
+/// dinero que hace el administrador sin PIN).
 Future<bool> showMovementFormDialog(
   BuildContext context, {
   required Future<String?> Function(CashMovementParams params) onSubmit,
   CashMovementType initial = CashMovementType.retiro,
+  bool onlyWithdrawal = false,
 }) async {
   final messenger = ScaffoldMessenger.of(context);
   final type = await showDialog<CashMovementType>(
     context: context,
-    builder: (_) => _MovementDialog(initial: initial, onSubmit: onSubmit),
+    builder: (_) => _MovementDialog(
+      initial: onlyWithdrawal ? CashMovementType.retiro : initial,
+      onSubmit: onSubmit,
+      onlyWithdrawal: onlyWithdrawal,
+    ),
   );
   if (type != null) {
     messenger
@@ -1620,9 +1659,14 @@ Future<bool> showMovementFormDialog(
 }
 
 class _MovementDialog extends StatefulWidget {
-  const _MovementDialog({required this.initial, required this.onSubmit});
+  const _MovementDialog({
+    required this.initial,
+    required this.onSubmit,
+    this.onlyWithdrawal = false,
+  });
 
   final CashMovementType initial;
+  final bool onlyWithdrawal;
   final Future<String?> Function(CashMovementParams params) onSubmit;
 
   @override
@@ -1723,35 +1767,41 @@ class _MovementDialogState extends State<_MovementDialog> {
     return AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       scrollable: true,
-      title: const Text('Ingreso o retiro de efectivo'),
+      title: Text(
+        widget.onlyWithdrawal
+            ? 'Recogida de dinero'
+            : 'Ingreso o retiro de efectivo',
+      ),
       content: SizedBox(
         width: 420,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color: AppColors.slate100,
-                borderRadius: BorderRadius.circular(12),
+            if (!widget.onlyWithdrawal) ...[
+              Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: AppColors.slate100,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    option(
+                      CashMovementType.retiro,
+                      Icons.north_east_rounded,
+                      AppColors.statusDue,
+                    ),
+                    option(
+                      CashMovementType.ingreso,
+                      Icons.south_west_rounded,
+                      AppColors.emerald600,
+                    ),
+                  ],
+                ),
               ),
-              child: Row(
-                children: [
-                  option(
-                    CashMovementType.retiro,
-                    Icons.north_east_rounded,
-                    AppColors.statusDue,
-                  ),
-                  option(
-                    CashMovementType.ingreso,
-                    Icons.south_west_rounded,
-                    AppColors.emerald600,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 10),
+              const SizedBox(height: 10),
+            ],
             Text(
               isIn
                   ? 'Efectivo que entra a la caja (p. ej. monedas para dar '

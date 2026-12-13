@@ -14,6 +14,7 @@ import '../../domain/entities/cash_shift.dart';
 import '../../domain/entities/employee.dart';
 import '../bloc/cash_registers_cubit.dart';
 import 'cash_receipt.dart';
+import 'cash_limit_widgets.dart';
 import 'cash_widgets.dart';
 import 'pin_entry_dialog.dart';
 
@@ -195,6 +196,7 @@ class _PanelHeader extends StatelessWidget {
             'history' => _history(context),
             'registers' => showCashRegistersAdmin(context),
             'employees' => context.go(AppRoutes.businessEmployees),
+            'limit' => showCashLimitDialog(context),
             _ => null,
           },
           itemBuilder: (_) => [
@@ -205,6 +207,15 @@ class _PanelHeader extends StatelessWidget {
                 title: Text('Historial de cierres'),
               ),
             ),
+            if (canWrite && maybeCashLimitCubit(context) != null)
+              const PopupMenuItem(
+                value: 'limit',
+                child: ListTile(
+                  leading: Icon(Icons.savings_outlined),
+                  title: Text('Tope de caja'),
+                  subtitle: Text('Avisa y frena los cobros en efectivo'),
+                ),
+              ),
             if (canWrite) ...[
               const PopupMenuItem(
                 value: 'registers',
@@ -444,9 +455,31 @@ class _RegisterStatus extends StatelessWidget {
     );
   }
 
-  Future<void> _movement(BuildContext context) async {
+  /// Ingreso o retiro. El cajero lo hace con su PIN; el administrador puede
+  /// hacer la recogida (retiro) sin PIN.
+  Future<void> _movement(BuildContext context, {bool pickup = false}) async {
+    if (!ensureCanWrite(context)) return;
     final cubit = context.read<CashRegistersCubit>();
-    final who = await _who(context, 'Ingreso o retiro');
+    final actor = await showDialog<_MovementActor>(
+      context: context,
+      builder: (_) => _MovementActorDialog(
+        title: pickup ? 'Recogida de dinero' : 'Ingreso o retiro',
+        registerName: current.register.name,
+      ),
+    );
+    if (actor == null || !context.mounted) return;
+    if (actor == _MovementActor.admin) {
+      await showMovementFormDialog(
+        context,
+        onlyWithdrawal: true,
+        onSubmit: (params) => cubit.addMovement(_registerId, null, params),
+      );
+      return;
+    }
+    final who = await _who(
+      context,
+      pickup ? 'Recogida de dinero' : 'Ingreso o retiro',
+    );
     if (who == null || !context.mounted) return;
     await showMovementFormDialog(
       context,
@@ -487,6 +520,11 @@ class _RegisterStatus extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(text, style: light),
+        if (shift != null)
+          CashLimitNotice(
+            cash: shift.expectedCash,
+            onPickup: () => _movement(context, pickup: true),
+          ),
         if (canWrite) ...[
           const SizedBox(height: 14),
           Wrap(
@@ -1206,4 +1244,41 @@ class _RegisterNameDialogState extends State<_RegisterNameDialog> {
       ],
     );
   }
+}
+
+enum _MovementActor { cashier, admin }
+
+/// ¿Quién registra el movimiento? El cajero con su PIN, o el administrador
+/// (sin PIN, solo para la recogida de dinero).
+class _MovementActorDialog extends StatelessWidget {
+  const _MovementActorDialog({required this.title, required this.registerName});
+
+  final String title;
+  final String registerName;
+
+  @override
+  Widget build(BuildContext context) => SimpleDialog(
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    title: Text('$title · $registerName'),
+    children: [
+      SimpleDialogOption(
+        key: const Key('movement-actor-cashier'),
+        onPressed: () => Navigator.of(context).pop(_MovementActor.cashier),
+        child: const ListTile(
+          leading: Icon(Icons.badge_outlined),
+          title: Text('Cajero con su PIN'),
+          subtitle: Text('Ingreso o retiro, a nombre del cajero del turno'),
+        ),
+      ),
+      SimpleDialogOption(
+        key: const Key('movement-actor-admin'),
+        onPressed: () => Navigator.of(context).pop(_MovementActor.admin),
+        child: const ListTile(
+          leading: Icon(Icons.admin_panel_settings_outlined),
+          title: Text('Administrador'),
+          subtitle: Text('Solo la recogida de dinero, sin PIN'),
+        ),
+      ),
+    ],
+  );
 }

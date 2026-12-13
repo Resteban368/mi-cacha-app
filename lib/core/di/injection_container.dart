@@ -65,6 +65,10 @@ import '../../features/business_payments/domain/usecases/get_payments.dart';
 import '../../features/business_payments/domain/usecases/validate_payment.dart';
 import '../../features/business_payments/presentation/bloc/new_payment/new_payment_bloc.dart';
 import '../../features/business_payments/presentation/bloc/payments/payments_bloc.dart';
+import '../../features/business_sales/data/datasources/cash_limit_api_data_source.dart';
+import '../../features/business_sales/domain/repositories/cash_limit_repository.dart';
+import '../../features/business_sales/domain/usecases/cash_limit_usecases.dart';
+import '../../features/business_sales/presentation/bloc/cash_limit_cubit.dart';
 import '../../features/business_sales/data/datasources/inventory_api_data_source.dart';
 import '../../features/business_sales/domain/repositories/inventory_repository.dart';
 import '../../features/business_sales/domain/usecases/inventory_usecases.dart';
@@ -322,6 +326,12 @@ void _initBusinessSales() {
     )
     ..registerFactory(() => SalesCubit(getSales: sl(), voidSale: sl()))
     ..registerLazySingleton<CashRepository>(() => CashApiDataSource(sl()))
+    ..registerLazySingleton<CashLimitRepository>(
+      () => CashLimitApiDataSource(sl()),
+    )
+    ..registerLazySingleton(() => GetCashLimit(sl()))
+    ..registerLazySingleton(() => SaveCashLimit(sl()))
+    ..registerFactory(() => CashLimitCubit(getLimit: sl(), saveLimit: sl()))
     ..registerLazySingleton(() => GetCashStatus(sl()))
     ..registerLazySingleton(() => OpenCash(sl()))
     ..registerLazySingleton(() => CloseCash(sl()))

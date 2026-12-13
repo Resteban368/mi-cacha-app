@@ -53,9 +53,10 @@ abstract interface class CashRegistersRepository {
 
   Future<CashExpense> voidExpense(String id, String reason);
 
+  /// Sin [credentials] la recogida la registra el administrador (solo retiro).
   Future<CashMovement> addMovement({
     required String registerId,
-    required EmployeeCredentials credentials,
+    EmployeeCredentials? credentials,
     required CashMovementType type,
     required int amount,
     required String reason,

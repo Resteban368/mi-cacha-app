@@ -246,6 +246,11 @@ Future<void> showNotificationDetail(
     AppColors.statusDeposit,
     'Aviso de Mi Cancha',
   ),
+  NotificationKind.cashLimit => (
+    Icons.savings_outlined,
+    AppColors.amber500,
+    'Tope de caja',
+  ),
   NotificationKind.other => (
     Icons.notifications_none_rounded,
     AppColors.onSurfaceVariant,

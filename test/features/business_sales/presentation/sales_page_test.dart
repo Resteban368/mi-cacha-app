@@ -9,6 +9,10 @@ import 'package:mi_cancha/core/widgets/app_add_fab.dart';
 import 'package:mi_cancha/core/session/business_modules.dart';
 import 'package:mi_cancha/core/session/write_access.dart';
 import 'package:mi_cancha/core/usecase/usecase.dart';
+import 'package:mi_cancha/features/business_sales/domain/entities/cash_limit.dart';
+import 'package:mi_cancha/features/business_sales/domain/repositories/cash_limit_repository.dart';
+import 'package:mi_cancha/features/business_sales/domain/usecases/cash_limit_usecases.dart';
+import 'package:mi_cancha/features/business_sales/presentation/bloc/cash_limit_cubit.dart';
 import 'package:mi_cancha/features/business_sales/domain/entities/cash_session.dart';
 import 'package:mi_cancha/features/business_sales/domain/entities/cash_register.dart';
 import 'package:mi_cancha/features/business_sales/domain/entities/cash_shift.dart';
@@ -45,6 +49,8 @@ class _MockGetSuppliers extends Mock implements GetSuppliers {}
 class _MockSaveSupplier extends Mock implements SaveSupplier {}
 
 class _MockRegisters extends Mock implements CashRegistersRepository {}
+
+class _MockLimits extends Mock implements CashLimitRepository {}
 
 CashRegistersCubit _registersCubit(
   CashRegistersRepository repository, [
@@ -230,7 +236,11 @@ void main() {
     expect(state.copyWith(query: 'pedro').visible, hasLength(2));
   });
 
-  Future<SalesCubit> pump(WidgetTester tester, Size size) async {
+  Future<SalesCubit> pump(
+    WidgetTester tester,
+    Size size, {
+    CashLimit? limit,
+  }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -256,6 +266,17 @@ void main() {
                   )..load(),
                 ),
                 BlocProvider(create: (_) => _registersCubit(registers)..load()),
+                if (limit != null)
+                  BlocProvider(
+                    create: (_) {
+                      final repository = _MockLimits();
+                      when(repository.get).thenAnswer((_) async => limit);
+                      return CashLimitCubit(
+                        getLimit: GetCashLimit(repository),
+                        saveLimit: SaveCashLimit(repository),
+                      )..load();
+                    },
+                  ),
               ],
               child: const SalesPage(),
             ),
@@ -335,6 +356,54 @@ void main() {
     expect(find.text('Pagado con la reserva'), findsNothing);
     expect(find.text('Cargado a la reserva'), findsOneWidget);
     expect(find.text('Abonado con la reserva'), findsOneWidget);
+  });
+
+  group('tope de efectivo', () {
+    testWidgets('sin tope en la pantalla no hay botón ni aviso', (
+      tester,
+    ) async {
+      await pump(tester, const Size(1440, 2000));
+      expect(find.byKey(const Key('cash-limit-config')), findsNothing);
+      expect(find.byKey(const Key('cash-limit-warning')), findsNothing);
+    });
+
+    testWidgets('lejos del tope: el botón está y no hay aviso', (tester) async {
+      await pump(
+        tester,
+        const Size(1440, 2000),
+        limit: const CashLimit(limit: 1000000),
+      );
+      expect(find.byKey(const Key('cash-limit-config')), findsOneWidget);
+      expect(find.byKey(const Key('cash-limit-warning')), findsNothing);
+      expect(find.byKey(const Key('cash-limit-reached')), findsNothing);
+    });
+
+    testWidgets('cerca del tope recuerda hacer la recogida', (tester) async {
+      // Efectivo esperado 122.500 de 130.000 = 94%.
+      await pump(
+        tester,
+        const Size(1440, 2000),
+        limit: const CashLimit(limit: 130000),
+      );
+      expect(find.byKey(const Key('cash-limit-warning')), findsOneWidget);
+      expect(find.textContaining('(94%)'), findsOneWidget);
+    });
+
+    testWidgets('en el tope avisa y la recogida abre el retiro', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        const Size(1440, 2000),
+        limit: const CashLimit(limit: 120000),
+      );
+      expect(find.byKey(const Key('cash-limit-reached')), findsOneWidget);
+      expect(find.textContaining('No se aceptan más cobros'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('cash-limit-pickup')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('movement-amount')), findsOneWidget);
+    });
   });
 
   testWidgets('cuadre de caja: muestra el faltante y cierra', (tester) async {

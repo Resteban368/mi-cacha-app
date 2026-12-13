@@ -5,6 +5,9 @@ enum NotificationKind {
   newReservation('NEW_RESERVATION'),
   adminBroadcast('ADMIN_BROADCAST'),
 
+  /// La caja está por llegar (o llegó) al tope de efectivo.
+  cashLimit('CASH_LIMIT'),
+
   /// Tipo que la app aún no conoce (solo para mostrar).
   other(null);
 

@@ -189,7 +189,10 @@ class AddShiftExpense implements UseCase<CashExpense, ShiftExpenseParams> {
 
 typedef ShiftMovementParams = ({
   String registerId,
-  EmployeeCredentials who,
+
+  /// Cajero con su PIN; `null` = el administrador (solo puede hacer retiros:
+  /// la recogida de dinero).
+  EmployeeCredentials? who,
   CashMovementType type,
   int amount,
   String reason,
@@ -202,14 +205,21 @@ class AddShiftMovement implements UseCase<CashMovement, ShiftMovementParams> {
 
   @override
   Future<CashMovement> call(ShiftMovementParams params) {
-    _checkCredentials(params.who);
+    final who = params.who;
+    if (who == null) {
+      if (params.type != CashMovementType.retiro) {
+        throw ArgumentError('El administrador solo puede registrar retiros.');
+      }
+    } else {
+      _checkCredentials(who);
+    }
     if (params.amount <= 0) throw ArgumentError('Escribe el valor.');
     if (params.reason.trim().length < 2) {
       throw ArgumentError('Escribe el motivo.');
     }
     return _repository.addMovement(
       registerId: params.registerId,
-      credentials: params.who,
+      credentials: who,
       type: params.type,
       amount: params.amount,
       reason: params.reason,

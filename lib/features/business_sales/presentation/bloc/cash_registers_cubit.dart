@@ -243,7 +243,7 @@ class CashRegistersCubit extends Cubit<CashRegistersState> {
 
   Future<String?> addMovement(
     String registerId,
-    EmployeeCredentials who,
+    EmployeeCredentials? who,
     CashMovementParams params,
   ) => _then(
     registerId,

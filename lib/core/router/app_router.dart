@@ -31,6 +31,7 @@ import '../../features/business_payments/presentation/bloc/new_payment/new_payme
 import '../../features/business_payments/presentation/bloc/payments/payments_bloc.dart';
 import '../../features/business_payments/presentation/pages/new_payment_page.dart';
 import '../../features/business_payments/presentation/pages/payments_page.dart';
+import '../../features/business_sales/presentation/bloc/cash_limit_cubit.dart';
 import '../../features/business_sales/presentation/bloc/cash_cubit.dart';
 import '../../features/business_sales/presentation/bloc/cash_registers_cubit.dart';
 import '../../features/business_sales/presentation/bloc/employees_cubit.dart';
@@ -323,6 +324,7 @@ GoRouter _buildRouter(
                 BlocProvider(create: (_) => sl<SalesCubit>()..load()),
                 BlocProvider(create: (_) => sl<CashCubit>()..load()),
                 BlocProvider(create: (_) => sl<CashRegistersCubit>()..load()),
+                BlocProvider(create: (_) => sl<CashLimitCubit>()..load()),
               ],
               child: const SalesPage(),
             ),

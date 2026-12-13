@@ -183,7 +183,7 @@ class CashRegistersApiDataSource implements CashRegistersRepository {
   @override
   Future<CashMovement> addMovement({
     required String registerId,
-    required EmployeeCredentials credentials,
+    EmployeeCredentials? credentials,
     required CashMovementType type,
     required int amount,
     required String reason,
@@ -192,7 +192,7 @@ class CashRegistersApiDataSource implements CashRegistersRepository {
       () => _dio.post<Map<String, dynamic>>(
         '$_path/movements',
         data: {
-          ..._who(credentials),
+          if (credentials != null) ..._who(credentials),
           'registerId': registerId,
           'type': type.apiCode,
           'amount': amount,
