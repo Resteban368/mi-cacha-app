@@ -11,6 +11,7 @@ import '../core/session/session_manager.dart';
 import '../core/session/write_access.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_theme.dart';
+import '../core/widgets/support_access_banner.dart';
 
 /// Activa la paleta del [mode]; `true` si cambió.
 bool applyAppearance(AppearanceMode mode) => AppColors.use(switch (mode) {
@@ -75,6 +76,10 @@ class _MiCanchaAppState extends State<MiCanchaApp> with WidgetsBindingObserver {
             debugShowCheckedModeBanner: false,
             theme: AppTheme.current,
             routerConfig: _router,
+            builder: (_, child) => SupportAccessBanner(
+              session: sl<SessionManager>(),
+              child: child ?? const SizedBox.shrink(),
+            ),
             locale: const Locale('es', 'CO'),
             supportedLocales: const [Locale('es', 'CO'), Locale('es')],
             localizationsDelegates: const [

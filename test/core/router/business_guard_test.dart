@@ -38,6 +38,13 @@ void main() {
     expect(await businessGuard(session, AppRoutes.businessLogin), isNull);
   });
 
+  test('el acceso de soporte abre sin haber ingresado antes', () async {
+    expect(
+      await businessGuard(managerWith(null), AppRoutes.businessSupport),
+      isNull,
+    );
+  });
+
   test('un jugador tampoco entra al panel', () async {
     expect(
       await businessGuard(managerWith(player), AppRoutes.businessPayments),

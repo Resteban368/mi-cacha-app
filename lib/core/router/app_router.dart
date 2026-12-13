@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../features/auth/domain/usecases/sign_out.dart';
 import '../../features/auth/presentation/bloc/business_login/business_login_bloc.dart';
 import '../../features/auth/presentation/bloc/login_bloc.dart';
+import '../../features/auth/presentation/pages/support_access_page.dart';
 import '../../features/auth/presentation/pages/business_login_page.dart';
 import '../../features/auth/presentation/pages/login_page.dart';
 import '../../features/business_account/domain/usecases/get_business_account.dart';
@@ -103,6 +104,8 @@ Future<String?> businessGuard(
 }) async {
   final isBusinessArea = path.startsWith('/negocio/');
   if (!isBusinessArea) return null;
+  // El acceso de soporte abre su propia sesión: no exige haber ingresado antes.
+  if (path == AppRoutes.businessSupport) return null;
   await session.restore();
   final isLogin = path == AppRoutes.businessLogin;
   if (!session.isBusinessAdmin) {
@@ -198,6 +201,14 @@ GoRouter _buildRouter(
       builder: (_, _) => BlocProvider(
         create: (_) => sl<LoginBloc>(),
         child: const LoginPage(),
+      ),
+    ),
+    GoRoute(
+      path: AppRoutes.businessSupport,
+      builder: (_, state) => SupportAccessPage(
+        session: session,
+        token: state.uri.queryParameters['token'],
+        name: state.uri.queryParameters['name'],
       ),
     ),
     GoRoute(

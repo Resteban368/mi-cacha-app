@@ -5,6 +5,9 @@ abstract final class AppRoutes {
   static const login = '/login';
   static const businessLogin = '/negocio/login';
 
+  /// Entrada del acceso de soporte del panel admin (`?token=...&name=...`).
+  static const businessSupport = '/negocio/soporte';
+
   // Home del administrador de negocio (secciones del menú lateral).
   static const businessReservations = '/negocio/reservas';
   static const businessNewReservation = '/negocio/reservas/nueva';
