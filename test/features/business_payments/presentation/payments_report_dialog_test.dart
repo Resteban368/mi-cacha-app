@@ -95,22 +95,17 @@ void main() {
     expect(request.to, DateTime(2026, 12, 13));
     expect(request.format, PaymentsReportFormat.pdf);
     expect(request.methodCode, isNull);
-    expect(request.customer, isNull);
     expect(shared, [_file]);
     // Al compartir se cierra el diálogo.
     expect(find.text('Informe de pagos'), findsNothing);
   });
 
-  testWidgets('ayer, Excel y cliente', (tester) async {
+  testWidgets('ayer y Excel', (tester) async {
     stubReport();
     await open(tester);
 
     await tester.tap(find.byKey(const Key('payments-report-period-yesterday')));
     await tester.tap(find.byKey(const Key('payments-report-format-xlsx')));
-    await tester.enterText(
-      find.byKey(const Key('payments-report-customer')),
-      '  Camilo ',
-    );
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('payments-report-download')));
     await tester.pumpAndSettle();
@@ -119,7 +114,6 @@ void main() {
     expect(request.from, DateTime(2026, 12, 12));
     expect(request.to, DateTime(2026, 12, 12));
     expect(request.format, PaymentsReportFormat.xlsx);
-    expect(request.customer, 'Camilo');
   });
 
   testWidgets('filtra por método de pago', (tester) async {

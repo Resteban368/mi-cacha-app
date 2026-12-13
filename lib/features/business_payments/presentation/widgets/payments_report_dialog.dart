@@ -61,18 +61,11 @@ class _PaymentsReportDialogState extends State<PaymentsReportDialog> {
   late DateTime _to = _today;
   var _format = PaymentsReportFormat.pdf;
   PaymentMethod? _method;
-  final _customer = TextEditingController();
   String? _shareError;
 
   DateTime get _today {
     final now = widget.clock.now();
     return DateTime(now.year, now.month, now.day);
-  }
-
-  @override
-  void dispose() {
-    _customer.dispose();
-    super.dispose();
   }
 
   void _pick(_Period period) {
@@ -117,7 +110,6 @@ class _PaymentsReportDialogState extends State<PaymentsReportDialog> {
         to: _to,
         format: _format,
         methodCode: _method?.apiCode,
-        customer: _customer.text.trim().isEmpty ? null : _customer.text.trim(),
       ),
     );
     if (file == null || !mounted) return;
@@ -232,21 +224,6 @@ class _PaymentsReportDialogState extends State<PaymentsReportDialog> {
               onChanged: busy
                   ? null
                   : (value) => setState(() => _method = value),
-            ),
-            const SizedBox(height: 14),
-            Text('Cliente (opcional)', style: labelStyle),
-            const SizedBox(height: 6),
-            TextField(
-              key: const Key('payments-report-customer'),
-              controller: _customer,
-              enabled: !busy,
-              maxLength: 100,
-              decoration: const InputDecoration(
-                isDense: true,
-                counterText: '',
-                hintText: 'Nombre del cliente',
-                border: OutlineInputBorder(),
-              ),
             ),
             const SizedBox(height: 10),
             Text('Formato', style: labelStyle),
