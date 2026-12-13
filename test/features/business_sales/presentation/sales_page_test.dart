@@ -683,6 +683,21 @@ void main() {
       }
     }
 
+    testWidgets('sin cajas, la caja clásica ofrece crear cajas y cajeros', (
+      tester,
+    ) async {
+      await pump(tester, const Size(1440, 2000));
+      expect(find.byKey(const Key('cash-banner')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('cash-more')));
+      await tester.pumpAndSettle();
+      expect(find.text('Cajeros'), findsOneWidget);
+      await tester.tap(find.text('Crear cajas con cajero'));
+      await tester.pumpAndSettle();
+      expect(find.text('Cajas'), findsOneWidget);
+      expect(find.byKey(const Key('admin-register-new')), findsOneWidget);
+    });
+
     for (final size in const [Size(390, 2400), Size(1440, 2000)]) {
       testWidgets(
         'pestañas en vez de la caja única en ${size.width.toInt()} px',

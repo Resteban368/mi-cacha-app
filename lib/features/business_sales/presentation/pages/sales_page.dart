@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../../core/router/app_routes.dart';
 import '../../../../core/session/business_modules.dart';
 import '../../../../core/session/write_access.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -278,8 +280,13 @@ class SalesPage extends StatelessWidget {
           const SizedBox(height: 16),
           BlocSelector<CashRegistersCubit, CashRegistersState, bool>(
             selector: (state) => state.usesRegisters,
-            builder: (context, usesRegisters) =>
-                usesRegisters ? const CashRegistersPanel() : const CashBanner(),
+            builder: (context, usesRegisters) => usesRegisters
+                ? const CashRegistersPanel()
+                : CashBanner(
+                    onManageRegisters: () => showCashRegistersAdmin(context),
+                    onManageEmployees: () =>
+                        context.go(AppRoutes.businessEmployees),
+                  ),
           ),
           const SizedBox(height: 16),
           _FilterBar(state: state, wide: width >= 900),

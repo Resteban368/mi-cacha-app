@@ -52,7 +52,18 @@ Future<bool> showOpenCashDialog(BuildContext context) async {
 
 /// Franja de caja: abrir con base, cuadre (cierre) e historial de cierres.
 class CashBanner extends StatelessWidget {
-  const CashBanner({super.key, this.onChanged});
+  const CashBanner({
+    super.key,
+    this.onChanged,
+    this.onManageRegisters,
+    this.onManageEmployees,
+  });
+
+  /// Pasar a varias cajas con cajeros: abre la administración de cajas.
+  final VoidCallback? onManageRegisters;
+
+  /// Abre la pantalla de cajeros.
+  final VoidCallback? onManageEmployees;
 
   /// Se abrió o se cerró la caja.
   final VoidCallback? onChanged;
@@ -248,6 +259,40 @@ class CashBanner extends StatelessWidget {
                       label: const Text('Ingreso / retiro'),
                     ),
                   ?primary,
+                  if (canWrite &&
+                      (onManageRegisters != null || onManageEmployees != null))
+                    PopupMenuButton<String>(
+                      key: const Key('cash-more'),
+                      tooltip: 'Cajas y cajeros',
+                      iconColor: Colors.white,
+                      onSelected: (value) => switch (value) {
+                        'registers' => onManageRegisters?.call(),
+                        'employees' => onManageEmployees?.call(),
+                        _ => null,
+                      },
+                      itemBuilder: (_) => [
+                        if (onManageRegisters != null)
+                          const PopupMenuItem(
+                            value: 'registers',
+                            child: ListTile(
+                              leading: Icon(Icons.point_of_sale_rounded),
+                              title: Text('Crear cajas con cajero'),
+                              subtitle: Text(
+                                'Varias cajas, cada una con su turno',
+                              ),
+                            ),
+                          ),
+                        if (onManageEmployees != null)
+                          const PopupMenuItem(
+                            value: 'employees',
+                            child: ListTile(
+                              leading: Icon(Icons.badge_outlined),
+                              title: Text('Cajeros'),
+                              subtitle: Text('Cédula y PIN de cada cajero'),
+                            ),
+                          ),
+                      ],
+                    ),
                 ],
               ),
             ],
