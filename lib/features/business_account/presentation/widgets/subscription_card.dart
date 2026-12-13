@@ -297,7 +297,7 @@ class _Price extends StatelessWidget {
                   ],
                 ),
               ),
-              if (plan.salesModulePrice == 0)
+              if (plan.salesModulePrice == 0 && plan.discountAmount == 0)
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 8,
@@ -316,17 +316,27 @@ class _Price extends StatelessWidget {
                 ),
             ],
           ),
-          if (plan.salesModulePrice > 0) ...[
+          if (plan.salesModulePrice > 0 || plan.discountAmount > 0) ...[
             const SizedBox(height: 8),
             _PriceLine(
               label: 'Plan ${plan.planName}',
               amount: plan.monthlyPrice,
             ),
-            const SizedBox(height: 2),
-            _PriceLine(
-              label: 'Ventas e inventario',
-              amount: plan.salesModulePrice,
-            ),
+            if (plan.salesModulePrice > 0) ...[
+              const SizedBox(height: 2),
+              _PriceLine(
+                label: 'Ventas e inventario',
+                amount: plan.salesModulePrice,
+              ),
+            ],
+            if (plan.discountAmount > 0) ...[
+              const SizedBox(height: 2),
+              _PriceLine(
+                label: 'Descuento',
+                amount: -plan.discountAmount,
+                color: AppColors.brandTeal,
+              ),
+            ],
           ],
         ],
       ),
@@ -335,20 +345,26 @@ class _Price extends StatelessWidget {
 }
 
 class _PriceLine extends StatelessWidget {
-  const _PriceLine({required this.label, required this.amount});
+  const _PriceLine({required this.label, required this.amount, this.color});
 
   final String label;
   final int amount;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
     final style = AppTypography.bodyMd.copyWith(
-      color: AppColors.onSurfaceVariant,
+      color: color ?? AppColors.onSurfaceVariant,
     );
     return Row(
       children: [
         Expanded(child: Text(label, style: style)),
-        Text(AppFormatters.cop(amount), style: style),
+        Text(
+          amount < 0
+              ? '− ${AppFormatters.cop(-amount)}'
+              : AppFormatters.cop(amount),
+          style: style,
+        ),
       ],
     );
   }

@@ -75,6 +75,7 @@ class BusinessAccountApiDataSource implements BusinessAccountDataSource {
     planName: json['planName'] as String,
     monthlyPrice: (json['monthlyPrice'] as num).toInt(),
     salesModulePrice: (json['salesModulePrice'] as num?)?.toInt() ?? 0,
+    discountAmount: (json['discountAmount'] as num?)?.toInt() ?? 0,
     since: DateTime.parse(json['since'] as String).toLocal(),
     nextPayment: DateTime.parse(json['nextPayment'] as String).toLocal(),
     courtLimit: (json['courtLimit'] as num).toInt(),

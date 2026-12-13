@@ -78,6 +78,24 @@ void main() {
     );
   });
 
+  test('lee el descuento y lo resta del total', () async {
+    final json = {
+      ...accountJson,
+      'subscription': {
+        ...(accountJson['subscription']! as Map<String, dynamic>),
+        'monthlyPrice': 89000,
+        'salesModulePrice': 999,
+        'discountAmount': 8999,
+      },
+    };
+    final plan = await BusinessAccountApiDataSource(
+      apiDio(FakeHttpAdapter((_) => (200, json))),
+    ).getAccount().then((a) => a.subscription!);
+
+    expect(plan.discountAmount, 8999);
+    expect(plan.totalMonthlyPrice, 81000);
+  });
+
   test('sin datos de vencimiento (prueba) no hay aviso', () async {
     final plan = await BusinessAccountApiDataSource(
       apiDio(FakeHttpAdapter((_) => (200, accountJson))),
