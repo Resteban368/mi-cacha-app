@@ -30,6 +30,9 @@ abstract final class AppRoutes {
   static const businessProducts = '/negocio/ventas/productos';
   static const businessSuppliers = '/negocio/ventas/proveedores';
   static const businessInventory = '/negocio/inventario';
+  static const businessInventoryValuation = '/negocio/inventario/valoracion';
+  static const businessInventoryVariation = '/negocio/inventario/variacion';
+  static const businessEmployees = '/negocio/ventas/cajeros';
   static const businessCoupons = '/negocio/cupones';
   static const businessCouponDetail = '/negocio/cupones/:id';
   static String businessCouponDetailPath(String id) => '/negocio/cupones/$id';

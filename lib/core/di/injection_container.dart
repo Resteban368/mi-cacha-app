@@ -78,6 +78,16 @@ import '../../features/business_sales/domain/repositories/sales_repository.dart'
 import '../../features/business_sales/domain/usecases/cash_usecases.dart';
 import '../../features/business_sales/domain/usecases/sales_usecases.dart';
 import '../../features/business_sales/presentation/bloc/cash_cubit.dart';
+import '../../features/business_sales/data/datasources/cash_registers_api_data_source.dart';
+import '../../features/business_sales/data/datasources/employees_api_data_source.dart';
+import '../../features/business_sales/domain/repositories/cash_registers_repository.dart';
+import '../../features/business_sales/domain/repositories/employees_repository.dart';
+import '../../features/business_sales/domain/usecases/cash_registers_usecases.dart';
+import '../../features/business_sales/domain/usecases/employees_usecases.dart';
+import '../../features/business_sales/presentation/bloc/cash_registers_cubit.dart';
+import '../../features/business_sales/presentation/bloc/employees_cubit.dart';
+import '../../features/business_sales/presentation/bloc/inventory_reports_cubit.dart';
+import '../session/active_cash_register.dart';
 import '../../features/business_sales/presentation/bloc/products_cubit.dart';
 import '../../features/business_coupons/data/datasources/coupons_api_data_source.dart';
 import '../../features/business_coupons/domain/repositories/coupon_repository.dart';
@@ -149,6 +159,7 @@ Future<void> initDependencies() async {
     // Sesión y API
     ..registerLazySingleton<SessionStorage>(() => SecureSessionStorage(sl()))
     ..registerLazySingleton(() => SessionManager(sl()))
+    ..registerLazySingleton(() => ActiveCashRegister(sl()))
     ..registerLazySingleton(WriteAccess.new)
     ..registerLazySingleton(BusinessModules.new)
     ..registerLazySingleton<Dio>(() => buildApiClient(sl(), sl()));
@@ -292,7 +303,9 @@ void _initBusinessSales() {
       ),
     )
     ..registerFactory(() => CouponDetailCubit(getCoupon: sl(), getCards: sl()))
-    ..registerLazySingleton<SalesDataSource>(() => SalesApiDataSource(sl()))
+    ..registerLazySingleton<SalesDataSource>(
+      () => SalesApiDataSource(sl(), sl<ActiveCashRegister>()),
+    )
     ..registerLazySingleton<SalesRepository>(() => SalesRepositoryImpl(sl()))
     ..registerLazySingleton(() => GetProducts(sl()))
     ..registerLazySingleton(() => SaveProduct(sl()))
@@ -328,6 +341,55 @@ void _initBusinessSales() {
     ..registerLazySingleton(() => AdjustStock(sl()))
     ..registerLazySingleton(() => ConfigureStock(sl()))
     ..registerLazySingleton(() => GetStockMovements(sl()))
+    ..registerLazySingleton(() => GetInventoryValuation(sl()))
+    ..registerLazySingleton(() => GetInventoryVariation(sl()))
+    ..registerFactory(() => InventoryValuationCubit(getValuation: sl()))
+    ..registerFactory(() => InventoryVariationCubit(getVariation: sl()))
+    ..registerLazySingleton<EmployeesRepository>(
+      () => EmployeesApiDataSource(sl()),
+    )
+    ..registerLazySingleton(() => GetEmployees(sl()))
+    ..registerLazySingleton(() => SaveEmployee(sl()))
+    ..registerLazySingleton(() => SetEmployeeActive(sl()))
+    ..registerFactory(
+      () => EmployeesCubit(
+        getEmployees: sl(),
+        saveEmployee: sl(),
+        setEmployeeActive: sl(),
+      ),
+    )
+    ..registerLazySingleton<CashRegistersRepository>(
+      () => CashRegistersApiDataSource(sl()),
+    )
+    ..registerLazySingleton(() => GetCashRegisters(sl()))
+    ..registerLazySingleton(() => GetCashRegisterCurrent(sl()))
+    ..registerLazySingleton(() => SaveCashRegister(sl()))
+    ..registerLazySingleton(() => SetCashRegisterActive(sl()))
+    ..registerLazySingleton(() => OpenCashShift(sl()))
+    ..registerLazySingleton(() => CloseCashShift(sl()))
+    ..registerLazySingleton(() => GetCashRegisterHistory(sl()))
+    ..registerLazySingleton(() => AddShiftExpense(sl()))
+    ..registerLazySingleton(() => VoidShiftExpense(sl()))
+    ..registerLazySingleton(() => AddShiftMovement(sl()))
+    ..registerLazySingleton(() => VoidShiftMovement(sl()))
+    ..registerFactory(
+      () => CashRegistersCubit(
+        getRegisters: sl(),
+        getCurrent: sl(),
+        saveRegister: sl(),
+        setRegisterActive: sl(),
+        openShift: sl(),
+        closeShift: sl(),
+        getHistory: sl(),
+        addExpense: sl(),
+        voidExpense: sl(),
+        addMovement: sl(),
+        voidMovement: sl(),
+        activeRegister: sl(),
+        getSuppliers: sl(),
+        saveSupplier: sl(),
+      ),
+    )
     ..registerFactory(
       () => InventoryCubit(
         getInventory: sl(),
@@ -372,7 +434,7 @@ void _initBusinessSales() {
 void _initBusinessPayments() {
   sl
     ..registerLazySingleton<PaymentsDataSource>(
-      () => PaymentsApiDataSource(sl()),
+      () => PaymentsApiDataSource(sl(), sl<ActiveCashRegister>()),
     )
     ..registerLazySingleton<PaymentsRepository>(
       () => PaymentsRepositoryImpl(sl()),

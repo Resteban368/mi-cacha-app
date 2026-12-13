@@ -295,6 +295,10 @@ class _EntryDialogState extends State<_EntryDialog> {
       setState(() => _error = 'Elige el producto.');
       return;
     }
+    if (_cost.text.trim().isEmpty) {
+      setState(() => _error = 'Escribe el costo por unidad.');
+      return;
+    }
     setState(() {
       _saving = true;
       _error = null;
@@ -303,7 +307,7 @@ class _EntryDialogState extends State<_EntryDialog> {
     final error = await context.read<InventoryCubit>().addEntry((
       productId: productId,
       quantity: int.tryParse(_quantity.text) ?? 0,
-      unitCost: cost > 0 ? cost : null,
+      unitCost: cost,
       supplierId: _supplierId,
       note: _note.text,
     ));
@@ -555,11 +559,11 @@ class _EntryDialogState extends State<_EntryDialog> {
               ],
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
-                labelText: 'Costo por unidad de compra (opcional)',
+                labelText: 'Costo por unidad de compra',
                 hintText: '0',
                 prefixText: r'$ ',
                 helperText:
-                    'Costo pagado al proveedor para calcular el valor de compra y margen.',
+                    'Costo pagado al proveedor: con él se calcula el costo promedio y el valor del inventario.',
                 helperMaxLines: 2,
                 filled: true,
                 fillColor: AppColors.slate50,

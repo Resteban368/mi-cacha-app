@@ -392,6 +392,20 @@ class _HeroPitchBanner extends StatelessWidget {
                           icon: Icons.history_rounded,
                           label: 'Historial',
                         ),
+                        _GlassHeroButton(
+                          key: const Key('open-valuation'),
+                          onPressed: () =>
+                              context.go(AppRoutes.businessInventoryValuation),
+                          icon: Icons.account_balance_wallet_outlined,
+                          label: 'Valoración',
+                        ),
+                        _GlassHeroButton(
+                          key: const Key('open-variation'),
+                          onPressed: () =>
+                              context.go(AppRoutes.businessInventoryVariation),
+                          icon: Icons.stacked_line_chart_rounded,
+                          label: 'Variación',
+                        ),
                         // Botón Ajuste Rápido
                         if (canWrite)
                           _GlassHeroButton(

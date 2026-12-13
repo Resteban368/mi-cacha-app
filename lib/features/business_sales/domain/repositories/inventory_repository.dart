@@ -3,11 +3,12 @@ import '../entities/inventory.dart';
 abstract interface class InventoryRepository {
   Future<InventoryOverview> overview();
 
-  /// Entrada de mercancía: suma al stock.
+  /// Entrada de mercancía: suma al stock y recalcula el costo promedio con
+  /// [unitCost].
   Future<StockMovement> addEntry({
     required String productId,
     required int quantity,
-    int? unitCost,
+    required int unitCost,
     String? supplierId,
     String? note,
   });
@@ -24,6 +25,17 @@ abstract interface class InventoryRepository {
     required String productId,
     required bool trackStock,
     int? minStock,
+  });
+
+  /// Valor actual del inventario, por categoría.
+  Future<InventoryValuation> valuation();
+
+  /// Variación de existencias entre dos días (incluidos), de un producto o
+  /// de todos los que llevan control de stock.
+  Future<InventoryVariation> variation({
+    required DateTime from,
+    required DateTime to,
+    String? productId,
   });
 
   /// Historial (de un producto o de todos), más reciente primero.

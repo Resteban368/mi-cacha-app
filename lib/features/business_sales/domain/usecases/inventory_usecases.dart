@@ -14,7 +14,7 @@ class GetInventory implements UseCase<InventoryOverview, NoParams> {
 typedef StockEntryParams = ({
   String productId,
   int quantity,
-  int? unitCost,
+  int unitCost,
   String? supplierId,
   String? note,
 });
@@ -34,6 +34,9 @@ class AddStockEntry implements UseCase<StockMovement, StockEntryParams> {
     }
     if (params.quantity > maxUnits) {
       throw ArgumentError('Máximo $maxUnits unidades por entrada.');
+    }
+    if (params.unitCost < 0) {
+      throw ArgumentError('El costo no puede ser negativo.');
     }
     return _repository.addEntry(
       productId: params.productId,
@@ -114,4 +117,47 @@ class GetStockMovements
     page: params.page,
     pageSize: params.pageSize,
   );
+}
+
+class GetInventoryValuation implements UseCase<InventoryValuation, NoParams> {
+  const GetInventoryValuation(this._repository);
+
+  final InventoryRepository _repository;
+
+  @override
+  Future<InventoryValuation> call(NoParams _) => _repository.valuation();
+}
+
+typedef InventoryVariationParams = ({
+  DateTime from,
+  DateTime to,
+  String? productId,
+});
+
+/// Variación de existencias en un rango de días.
+class GetInventoryVariation
+    implements UseCase<InventoryVariation, InventoryVariationParams> {
+  const GetInventoryVariation(this._repository);
+
+  final InventoryRepository _repository;
+
+  /// La API agrupa por día; un rango mayor sería lento de leer en pantalla.
+  static const maxDays = 366;
+
+  @override
+  Future<InventoryVariation> call(InventoryVariationParams params) {
+    final from = DateTime(params.from.year, params.from.month, params.from.day);
+    final to = DateTime(params.to.year, params.to.month, params.to.day);
+    if (to.isBefore(from)) {
+      throw ArgumentError('La fecha final es anterior a la inicial.');
+    }
+    if (to.difference(from).inDays >= maxDays) {
+      throw ArgumentError('Elige un rango de hasta un año.');
+    }
+    return _repository.variation(
+      from: from,
+      to: to,
+      productId: params.productId,
+    );
+  }
 }

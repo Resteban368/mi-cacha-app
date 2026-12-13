@@ -10,6 +10,8 @@ import '../../../../core/utils/formatters.dart';
 import '../../../business_payments/domain/entities/payment.dart';
 import '../../../business_payments/presentation/widgets/payment_styles.dart';
 import '../../domain/entities/cash_session.dart';
+import '../../domain/repositories/cash_repository.dart';
+import '../../domain/usecases/cash_usecases.dart';
 import '../bloc/cash_cubit.dart';
 import 'cash_receipt.dart';
 import 'supplier_dialog.dart';
@@ -256,8 +258,9 @@ class CashBanner extends StatelessWidget {
   }
 }
 
-class _MoneyField extends StatelessWidget {
-  const _MoneyField({
+class CashMoneyField extends StatelessWidget {
+  const CashMoneyField({
+    super.key,
     required this.controller,
     required this.label,
     this.fieldKey,
@@ -346,7 +349,7 @@ class _OpenCashDialogState extends State<_OpenCashDialog> {
               style: AppTypography.bodySm.copyWith(color: AppColors.slate600),
             ),
             const SizedBox(height: 12),
-            _MoneyField(
+            CashMoneyField(
               fieldKey: const Key('cash-opening'),
               controller: _amount,
               label: 'Base de efectivo',
@@ -446,7 +449,7 @@ class _CloseCashDialogState extends State<_CloseCashDialog> {
     final messenger = ScaffoldMessenger.of(context);
     final reason = await showDialog<String>(
       context: context,
-      builder: (_) => const _ReasonDialog(title: '¿Anular este pago?'),
+      builder: (_) => const CashReasonDialog(title: '¿Anular este pago?'),
     );
     if (reason == null) return;
     final error = await cubit.voidExpense(expense.id, reason);
@@ -465,7 +468,7 @@ class _CloseCashDialogState extends State<_CloseCashDialog> {
     final messenger = ScaffoldMessenger.of(context);
     final reason = await showDialog<String>(
       context: context,
-      builder: (_) => _ReasonDialog(
+      builder: (_) => CashReasonDialog(
         title: '¿Anular este ${movement.type.label.toLowerCase()}?',
       ),
     );
@@ -619,11 +622,11 @@ class _CloseCashDialogState extends State<_CloseCashDialog> {
               ),
             ),
             const SizedBox(height: 12),
-            _ExpensesList(
+            CashExpensesList(
               expenses: s.expenses,
               onVoid: s.isOpen ? _voidExpense : null,
             ),
-            _MovementsList(
+            CashMovementsList(
               movements: s.movements,
               onVoid: s.isOpen ? _voidMovement : null,
             ),
@@ -645,7 +648,7 @@ class _CloseCashDialogState extends State<_CloseCashDialog> {
               ],
             ),
             const SizedBox(height: 4),
-            _MoneyField(
+            CashMoneyField(
               fieldKey: const Key('cash-counted'),
               controller: _counted,
               label: 'Efectivo contado',
@@ -717,16 +720,38 @@ class _CloseCashDialogState extends State<_CloseCashDialog> {
 }
 
 /// Historial de cierres de caja (paginado de a 20).
-Future<void> showCashHistory(BuildContext context) => showDialog<void>(
+Future<void> showCashHistory(BuildContext context) {
+  final cubit = context.read<CashCubit>();
+  return showCashHistoryDialog(
+    context,
+    loadPage: (page) async {
+      final result = await cubit.history(page);
+      return (
+        items: result.items,
+        hasMore: page * CashCubit.historyPageSize < result.total,
+      );
+    },
+  );
+}
+
+/// Una página del historial: los cierres y si hay más.
+typedef CashHistoryPage = ({List<CashSession> items, bool hasMore});
+
+/// Historial de cierres; [loadPage] trae la página `n` (desde 1).
+Future<void> showCashHistoryDialog(
+  BuildContext context, {
+  required Future<CashHistoryPage> Function(int page) loadPage,
+  String title = 'Historial de cierres',
+}) => showDialog<void>(
   context: context,
-  builder: (_) => BlocProvider.value(
-    value: context.read<CashCubit>(),
-    child: const _CashHistoryDialog(),
-  ),
+  builder: (_) => _CashHistoryDialog(loadPage: loadPage, title: title),
 );
 
 class _CashHistoryDialog extends StatefulWidget {
-  const _CashHistoryDialog();
+  const _CashHistoryDialog({required this.loadPage, required this.title});
+
+  final Future<CashHistoryPage> Function(int page) loadPage;
+  final String title;
 
   @override
   State<_CashHistoryDialog> createState() => _CashHistoryDialogState();
@@ -734,7 +759,7 @@ class _CashHistoryDialog extends StatefulWidget {
 
 class _CashHistoryDialogState extends State<_CashHistoryDialog> {
   final _items = <CashSession>[];
-  int _total = 0;
+  bool _hasMore = false;
   int _page = 0;
   bool _loading = false;
   bool _failed = false;
@@ -752,12 +777,12 @@ class _CashHistoryDialogState extends State<_CashHistoryDialog> {
       _failed = false;
     });
     try {
-      final page = await context.read<CashCubit>().history(_page + 1);
+      final page = await widget.loadPage(_page + 1);
       if (!mounted) return;
       setState(() {
         _page++;
         _items.addAll(page.items);
-        _total = page.total;
+        _hasMore = page.hasMore;
         _loading = false;
       });
     } catch (_) {
@@ -786,7 +811,7 @@ class _CashHistoryDialogState extends State<_CashHistoryDialog> {
                 children: [
                   Expanded(
                     child: Text(
-                      'Historial de cierres',
+                      widget.title,
                       style: AppTypography.headlineSm.copyWith(
                         color: AppColors.onSurface,
                         fontWeight: FontWeight.w800,
@@ -825,7 +850,7 @@ class _CashHistoryDialogState extends State<_CashHistoryDialog> {
                       separatorBuilder: (_, _) => const SizedBox(height: 8),
                       itemBuilder: (context, i) {
                         if (i == _items.length) {
-                          if (_items.length >= _total) {
+                          if (!_hasMore) {
                             return const SizedBox.shrink();
                           }
                           return Center(
@@ -957,8 +982,8 @@ class _ClosedSessionTile extends StatelessWidget {
 }
 
 /// Pagos a proveedores del turno, con opción de anular los vigentes.
-class _ExpensesList extends StatelessWidget {
-  const _ExpensesList({required this.expenses, this.onVoid});
+class CashExpensesList extends StatelessWidget {
+  const CashExpensesList({super.key, required this.expenses, this.onVoid});
 
   final List<CashExpense> expenses;
   final ValueChanged<CashExpense>? onVoid;
@@ -1070,16 +1095,16 @@ class _ExpensesList extends StatelessWidget {
 }
 
 /// Pide un motivo; `null` si se cancela.
-class _ReasonDialog extends StatefulWidget {
-  const _ReasonDialog({required this.title});
+class CashReasonDialog extends StatefulWidget {
+  const CashReasonDialog({super.key, required this.title});
 
   final String title;
 
   @override
-  State<_ReasonDialog> createState() => _ReasonDialogState();
+  State<CashReasonDialog> createState() => CashReasonDialogState();
 }
 
-class _ReasonDialogState extends State<_ReasonDialog> {
+class CashReasonDialogState extends State<CashReasonDialog> {
   final _reason = TextEditingController();
 
   @override
@@ -1124,12 +1149,34 @@ class _ReasonDialogState extends State<_ReasonDialog> {
 Future<bool> showCashExpenseDialog(BuildContext context) async {
   if (!ensureCanWrite(context)) return false;
   final cubit = context.read<CashCubit>();
+  return showExpenseFormDialog(
+    context,
+    loadSuppliers: cubit.activeSuppliers,
+    createSupplier: cubit.createSupplier,
+    onSubmit: cubit.addExpense,
+  );
+}
+
+/// Formulario de pago a proveedor; quien lo llama decide dónde se registra
+/// ([onSubmit] devuelve el error, o `null`). Devuelve `true` si se registró.
+Future<bool> showExpenseFormDialog(
+  BuildContext context, {
+  required Future<List<Supplier>> Function() loadSuppliers,
+  required Future<({Supplier? supplier, String? error})> Function(
+    SupplierDraft draft,
+  )
+  createSupplier,
+  required Future<String?> Function(CashExpenseParams params) onSubmit,
+}) async {
   final messenger = ScaffoldMessenger.of(context);
   final saved =
       await showDialog<bool>(
         context: context,
-        builder: (_) =>
-            BlocProvider.value(value: cubit, child: const _ExpenseDialog()),
+        builder: (_) => _ExpenseDialog(
+          loadSuppliers: loadSuppliers,
+          createSupplier: createSupplier,
+          onSubmit: onSubmit,
+        ),
       ) ??
       false;
   if (saved) {
@@ -1143,7 +1190,18 @@ Future<bool> showCashExpenseDialog(BuildContext context) async {
 }
 
 class _ExpenseDialog extends StatefulWidget {
-  const _ExpenseDialog();
+  const _ExpenseDialog({
+    required this.loadSuppliers,
+    required this.createSupplier,
+    required this.onSubmit,
+  });
+
+  final Future<List<Supplier>> Function() loadSuppliers;
+  final Future<({Supplier? supplier, String? error})> Function(
+    SupplierDraft draft,
+  )
+  createSupplier;
+  final Future<String?> Function(CashExpenseParams params) onSubmit;
 
   @override
   State<_ExpenseDialog> createState() => _ExpenseDialogState();
@@ -1173,7 +1231,7 @@ class _ExpenseDialogState extends State<_ExpenseDialog> {
 
   Future<void> _loadSuppliers({String? select}) async {
     try {
-      final suppliers = await context.read<CashCubit>().activeSuppliers();
+      final suppliers = await widget.loadSuppliers();
       if (!mounted) return;
       setState(() {
         _suppliers = suppliers;
@@ -1193,12 +1251,11 @@ class _ExpenseDialogState extends State<_ExpenseDialog> {
 
   /// Registrar un proveedor sin salir del pago.
   Future<void> _newSupplier() async {
-    final cubit = context.read<CashCubit>();
     Supplier? created;
     await showSupplierDialog(
       context,
       onSave: (draft) async {
-        final result = await cubit.createSupplier(draft);
+        final result = await widget.createSupplier(draft);
         created = result.supplier;
         return result.error;
       },
@@ -1219,7 +1276,7 @@ class _ExpenseDialogState extends State<_ExpenseDialog> {
       _saving = true;
       _error = null;
     });
-    final error = await context.read<CashCubit>().addExpense((
+    final error = await widget.onSubmit((
       supplierId: supplierId,
       amount: CopInputFormatter.parse(_amount.text),
       method: _method,
@@ -1293,7 +1350,7 @@ class _ExpenseDialogState extends State<_ExpenseDialog> {
                 ),
               ),
             ],
-            _MoneyField(
+            CashMoneyField(
               fieldKey: const Key('expense-amount'),
               controller: _amount,
               label: 'Valor pagado',
@@ -1361,8 +1418,8 @@ class _ExpenseDialogState extends State<_ExpenseDialog> {
 }
 
 /// Ingresos y retiros manuales del turno, con opción de anular los vigentes.
-class _MovementsList extends StatelessWidget {
-  const _MovementsList({required this.movements, this.onVoid});
+class CashMovementsList extends StatelessWidget {
+  const CashMovementsList({super.key, required this.movements, this.onVoid});
 
   final List<CashMovement> movements;
   final ValueChanged<CashMovement>? onVoid;
@@ -1490,14 +1547,24 @@ Future<bool> showCashMovementDialog(
   CashMovementType initial = CashMovementType.retiro,
 }) async {
   if (!ensureCanWrite(context)) return false;
-  final cubit = context.read<CashCubit>();
+  return showMovementFormDialog(
+    context,
+    initial: initial,
+    onSubmit: context.read<CashCubit>().addMovement,
+  );
+}
+
+/// Formulario de ingreso o retiro; [onSubmit] lo registra y devuelve el
+/// error, o `null`. Devuelve `true` si se registró.
+Future<bool> showMovementFormDialog(
+  BuildContext context, {
+  required Future<String?> Function(CashMovementParams params) onSubmit,
+  CashMovementType initial = CashMovementType.retiro,
+}) async {
   final messenger = ScaffoldMessenger.of(context);
   final type = await showDialog<CashMovementType>(
     context: context,
-    builder: (_) => BlocProvider.value(
-      value: cubit,
-      child: _MovementDialog(initial: initial),
-    ),
+    builder: (_) => _MovementDialog(initial: initial, onSubmit: onSubmit),
   );
   if (type != null) {
     messenger
@@ -1508,9 +1575,10 @@ Future<bool> showCashMovementDialog(
 }
 
 class _MovementDialog extends StatefulWidget {
-  const _MovementDialog({required this.initial});
+  const _MovementDialog({required this.initial, required this.onSubmit});
 
   final CashMovementType initial;
+  final Future<String?> Function(CashMovementParams params) onSubmit;
 
   @override
   State<_MovementDialog> createState() => _MovementDialogState();
@@ -1549,7 +1617,7 @@ class _MovementDialogState extends State<_MovementDialog> {
       _saving = true;
       _error = null;
     });
-    final error = await context.read<CashCubit>().addMovement((
+    final error = await widget.onSubmit((
       type: _type,
       amount: CopInputFormatter.parse(_amount.text),
       reason: _reason.text,
@@ -1648,7 +1716,7 @@ class _MovementDialogState extends State<_MovementDialog> {
               style: AppTypography.bodySm.copyWith(color: AppColors.slate600),
             ),
             const SizedBox(height: 10),
-            _MoneyField(
+            CashMoneyField(
               fieldKey: const Key('movement-amount'),
               controller: _amount,
               label: isIn ? 'Valor que entra' : 'Valor que sale',

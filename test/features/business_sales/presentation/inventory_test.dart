@@ -221,7 +221,7 @@ void main() {
         () => repository.addEntry(
           productId: 'p-agua',
           quantity: 12,
-          unitCost: null,
+          unitCost: 1000,
           supplierId: null,
           note: null,
         ),
@@ -230,7 +230,7 @@ void main() {
       final error = await cubit.addEntry((
         productId: 'p-agua',
         quantity: 12,
-        unitCost: null,
+        unitCost: 1000,
         supplierId: null,
         note: null,
       ));
@@ -244,7 +244,7 @@ void main() {
         await cubit.addEntry((
           productId: 'p-agua',
           quantity: 0,
-          unitCost: null,
+          unitCost: 1000,
           supplierId: null,
           note: null,
         )),

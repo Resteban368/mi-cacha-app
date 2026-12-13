@@ -1,15 +1,19 @@
 import 'package:dio/dio.dart';
 
 import '../../../../core/network/api_exception.dart';
+import '../../../../core/session/active_cash_register.dart';
 import '../../domain/entities/new_payment.dart';
 import '../../domain/entities/payment.dart';
 import 'payments_data_source.dart';
 
 /// Pagos del negocio en la API (`/business/payments`).
 class PaymentsApiDataSource implements PaymentsDataSource {
-  const PaymentsApiDataSource(this._dio);
+  const PaymentsApiDataSource(this._dio, [this._register]);
 
   final Dio _dio;
+
+  /// Caja con cajero que recibe los cobros (si el negocio usa varias).
+  final ActiveCashRegister? _register;
 
   static const _path = '/business/payments';
 
@@ -72,6 +76,7 @@ class PaymentsApiDataSource implements PaymentsDataSource {
             'reservationId': payment.reservationId,
           if (reference != null && reference.isNotEmpty) 'reference': reference,
           if (note != null && note.isNotEmpty) 'note': note,
+          'registerId': ?_register?.id,
         },
       ),
     );

@@ -32,6 +32,12 @@ import '../../features/business_payments/presentation/bloc/payments/payments_blo
 import '../../features/business_payments/presentation/pages/new_payment_page.dart';
 import '../../features/business_payments/presentation/pages/payments_page.dart';
 import '../../features/business_sales/presentation/bloc/cash_cubit.dart';
+import '../../features/business_sales/presentation/bloc/cash_registers_cubit.dart';
+import '../../features/business_sales/presentation/bloc/employees_cubit.dart';
+import '../../features/business_sales/presentation/bloc/inventory_reports_cubit.dart';
+import '../../features/business_sales/presentation/pages/employees_page.dart';
+import '../../features/business_sales/presentation/pages/inventory_valuation_page.dart';
+import '../../features/business_sales/presentation/pages/inventory_variation_page.dart';
 import '../../features/business_sales/presentation/bloc/products_cubit.dart';
 import '../../features/business_coupons/presentation/bloc/coupon_detail_cubit.dart';
 import '../../features/business_coupons/presentation/bloc/coupons_cubit.dart';
@@ -316,6 +322,7 @@ GoRouter _buildRouter(
               providers: [
                 BlocProvider(create: (_) => sl<SalesCubit>()..load()),
                 BlocProvider(create: (_) => sl<CashCubit>()..load()),
+                BlocProvider(create: (_) => sl<CashRegistersCubit>()..load()),
               ],
               child: const SalesPage(),
             ),
@@ -339,6 +346,37 @@ GoRouter _buildRouter(
             child: BlocProvider(
               create: (_) => sl<InventoryCubit>()..load(),
               child: const InventoryPage(),
+            ),
+          ),
+        ),
+        // Hermanas (no hijas) de Inventario y Ventas, como Proveedores.
+        GoRoute(
+          path: AppRoutes.businessInventoryValuation,
+          pageBuilder: (_, state) => NoTransitionPage(
+            key: state.pageKey,
+            child: BlocProvider(
+              create: (_) => sl<InventoryValuationCubit>()..load(),
+              child: const InventoryValuationPage(),
+            ),
+          ),
+        ),
+        GoRoute(
+          path: AppRoutes.businessInventoryVariation,
+          pageBuilder: (_, state) => NoTransitionPage(
+            key: state.pageKey,
+            child: BlocProvider(
+              create: (_) => sl<InventoryVariationCubit>()..load(),
+              child: const InventoryVariationPage(),
+            ),
+          ),
+        ),
+        GoRoute(
+          path: AppRoutes.businessEmployees,
+          pageBuilder: (_, state) => NoTransitionPage(
+            key: state.pageKey,
+            child: BlocProvider(
+              create: (_) => sl<EmployeesCubit>()..load(),
+              child: const EmployeesPage(),
             ),
           ),
         ),

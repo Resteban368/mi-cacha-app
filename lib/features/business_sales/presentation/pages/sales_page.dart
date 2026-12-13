@@ -11,9 +11,12 @@ import '../../../../core/widgets/app_top_bar.dart';
 import '../../../business_payments/domain/entities/payment.dart';
 import '../../../business_payments/presentation/widgets/payment_styles.dart';
 import '../../domain/entities/sale.dart';
+import '../../domain/entities/cash_register.dart';
 import '../bloc/cash_cubit.dart';
+import '../bloc/cash_registers_cubit.dart';
 import '../bloc/sale_cart_cubit.dart';
 import '../bloc/sales_cubit.dart';
+import '../widgets/cash_registers_widgets.dart';
 import '../widgets/cash_widgets.dart';
 import '../widgets/sale_detail_sheet.dart';
 import '../widgets/sale_sheet.dart';
@@ -22,6 +25,69 @@ import '../widgets/sale_tile.dart';
 
 /// Color de los consumos de reservas (como en el diseño de Stitch).
 const _sky = Color(0xFF0284C7);
+
+/// Recarga la caja (la única o las con cajero) tras un cobro o anulación.
+Future<void> _reloadCash(BuildContext context) => Future.wait([
+  context.read<CashCubit>().load(),
+  context.read<CashRegistersCubit>().load(),
+]);
+
+/// Con cajas con cajero: hay que tener una abierta y, si hay varias, saber
+/// a cuál van los cobros. Devuelve `false` si no se puede vender aún.
+Future<bool> _ensureRegister(BuildContext context) async {
+  final cubit = context.read<CashRegistersCubit>();
+  final state = cubit.state;
+  final open = state.open;
+  if (open.isEmpty) {
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        key: const Key('registers-closed-dialog'),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        icon: Icon(Icons.lock_outline_rounded, color: AppColors.statusDue),
+        title: const Text('No hay cajas abiertas'),
+        content: const Text(
+          'Para registrar ventas, un cajero debe abrir su caja con su cédula '
+          'y su PIN en la franja de Cajas.',
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Entendido'),
+          ),
+        ],
+      ),
+    );
+    return false;
+  }
+  final selected = state.selected;
+  final selectedOpen = selected != null && open.contains(selected);
+  if (open.length == 1 || selectedOpen) return true;
+  final picked = await showDialog<CashRegister>(
+    context: context,
+    builder: (context) => SimpleDialog(
+      key: const Key('registers-pick-dialog'),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      title: const Text('¿En qué caja se cobra?'),
+      children: [
+        for (final current in open)
+          SimpleDialogOption(
+            key: Key('registers-pick-${current.register.id}'),
+            onPressed: () => Navigator.of(context).pop(current.register),
+            child: Text(
+              current.activeShift == null
+                  ? '${current.register.name} · esperando relevo'
+                  : '${current.register.name} · '
+                        '${current.activeShift!.employeeName}',
+            ),
+          ),
+      ],
+    ),
+  );
+  if (picked == null) return false;
+  cubit.select(picked.id);
+  return true;
+}
 
 /// Sección "Ventas": ventas y caja del día (sueltas y consumos de reservas),
 /// arqueo por método de pago y acceso al catálogo de productos.
@@ -34,8 +100,12 @@ class SalesPage extends StatelessWidget {
   Future<void> _newSale(BuildContext context) async {
     if (!ensureCanWrite(context)) return;
     // Sin caja abierta no se vende (la API también lo valida).
-    final cash = context.read<CashCubit>().state;
-    if (cash.load == CashLoad.ready && !cash.isOpen) {
+    if (context.read<CashRegistersCubit>().state.usesRegisters) {
+      if (!await _ensureRegister(context) || !context.mounted) return;
+    } else if (context.read<CashCubit>().state case CashState(
+      load: CashLoad.ready,
+      isOpen: false,
+    )) {
       final open = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
@@ -78,7 +148,7 @@ class SalesPage extends StatelessWidget {
         ),
       );
     await cubit.load(DateTime.now());
-    if (context.mounted) await context.read<CashCubit>().load();
+    if (context.mounted) await _reloadCash(context);
   }
 
   @override
@@ -116,7 +186,7 @@ class SalesPage extends StatelessWidget {
                     color: AppColors.brandTeal,
                     onRefresh: () => Future.wait([
                       context.read<SalesCubit>().load(),
-                      context.read<CashCubit>().load(),
+                      _reloadCash(context),
                     ]),
                     child: LayoutBuilder(
                       builder: (context, constraints) {
@@ -206,7 +276,11 @@ class SalesPage extends StatelessWidget {
         return [
           _KpiGrid(state: state, width: width),
           const SizedBox(height: 16),
-          const CashBanner(),
+          BlocSelector<CashRegistersCubit, CashRegistersState, bool>(
+            selector: (state) => state.usesRegisters,
+            builder: (context, usesRegisters) =>
+                usesRegisters ? const CashRegistersPanel() : const CashBanner(),
+          ),
           const SizedBox(height: 16),
           _FilterBar(state: state, wide: width >= 900),
           const SizedBox(height: 16),
@@ -840,7 +914,7 @@ class _FilterBar extends StatelessWidget {
       tooltip: 'Actualizar',
       onPressed: () {
         cubit.load();
-        context.read<CashCubit>().load();
+        _reloadCash(context);
       },
       style: IconButton.styleFrom(
         side: BorderSide(color: AppColors.slate200),
@@ -971,10 +1045,11 @@ class _SaleCard extends StatelessWidget {
   Future<void> _openDetail(BuildContext context) async {
     final sales = context.read<SalesCubit>();
     final cash = context.read<CashCubit>();
+    final registers = context.read<CashRegistersCubit>();
     final changed = await showSaleDetail(context, sale: sale);
     if (!changed) return;
     await sales.load();
-    await cash.load();
+    await Future.wait([cash.load(), registers.load()]);
   }
 
   Future<void> _void(BuildContext context) async {
@@ -986,7 +1061,7 @@ class _SaleCard extends StatelessWidget {
     final error = await cubit.voidSale(sale.id, reason);
     // Anular devuelve el pago: cambia lo esperado en la caja.
     if (error == null && context.mounted) {
-      await context.read<CashCubit>().load();
+      await _reloadCash(context);
     }
     messenger
       ..hideCurrentSnackBar()

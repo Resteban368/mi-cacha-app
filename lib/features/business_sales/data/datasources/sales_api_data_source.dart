@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import '../../../../core/network/api_exception.dart';
+import '../../../../core/session/active_cash_register.dart';
 import '../../domain/entities/new_sale.dart';
 import '../../domain/entities/product.dart';
 import '../../domain/entities/sale.dart';
@@ -8,9 +9,12 @@ import 'sales_data_source.dart';
 
 /// Productos (`/business/products`) y ventas (`/business/sales`) del negocio.
 class SalesApiDataSource implements SalesDataSource {
-  const SalesApiDataSource(this._dio);
+  const SalesApiDataSource(this._dio, [this._register]);
 
   final Dio _dio;
+
+  /// Caja con cajero que recibe los cobros (si el negocio usa varias).
+  final ActiveCashRegister? _register;
 
   static const _products = '/business/products';
   static const _sales = '/business/sales';
@@ -102,6 +106,7 @@ class SalesApiDataSource implements SalesDataSource {
               'method': method,
               if (reference != null && reference.isNotEmpty)
                 'reference': reference,
+              'registerId': ?_register?.id,
             },
           if (customer != null && customer.isNotEmpty) 'customerName': customer,
           if (note != null && note.isNotEmpty) 'note': note,
