@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mi_cancha/features/business_payments/domain/entities/payment.dart';
+import 'package:mi_cancha/features/business_payments/domain/entities/payment_line.dart';
 import 'package:mi_cancha/features/business_reservations/data/datasources/reservations_api_data_source.dart';
 import 'package:mi_cancha/features/business_sales/data/datasources/sales_api_data_source.dart';
 import 'package:mi_cancha/features/business_sales/domain/entities/new_sale.dart';
@@ -100,6 +102,41 @@ void main() {
       'payment': {'method': 'NEQUI'},
     });
     expect(sale.isWalkIn, isTrue);
+  });
+
+  test('venta con pago dividido: envía una parte por método', () async {
+    adapter.handler = (_) => (
+      200,
+      {
+        ..._sale(reservationId: null),
+        'paymentMethod': 'EFECTIVO',
+        'paymentMethods': ['EFECTIVO', 'NEQUI'],
+      },
+    );
+    final sale = await source.createSale(
+      const NewSale(
+        quantities: {'p1': 2},
+        lines: [
+          PaymentLine(method: PaymentMethod.efectivo, amount: 4000),
+          PaymentLine(
+            method: PaymentMethod.nequi,
+            amount: 6000,
+            reference: 'N-1',
+          ),
+        ],
+      ),
+    );
+    expect(_body(adapter.requests.single.data), {
+      'items': [
+        {'productId': 'p1', 'quantity': 2},
+      ],
+      'payments': [
+        {'method': 'EFECTIVO', 'amount': 4000},
+        {'method': 'NEQUI', 'amount': 6000, 'reference': 'N-1'},
+      ],
+    });
+    expect(sale.isMixedPayment, isTrue);
+    expect(sale.paymentMethods, ['EFECTIVO', 'NEQUI']);
   });
 
   test('ventas del día con la fecha local', () async {

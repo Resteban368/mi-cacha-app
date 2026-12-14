@@ -21,6 +21,9 @@ const _sky = Color(0xFF0284C7);
 /// Estado de cobro de una venta, para la etiqueta y su color.
 (String, Color) saleStatusBadge(Sale sale) {
   if (sale.isVoided) return ('Anulada', AppColors.statusDue);
+  if (sale.isMixedPayment) {
+    return ('Cobrado · Mixto', AppColors.brandTealDeep);
+  }
   if (sale.paymentMethod case final code?) {
     final method = PaymentMethod.fromApi(code);
     return ('Cobrado · ${method.label}', method.color);

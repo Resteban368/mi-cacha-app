@@ -8,6 +8,7 @@ import '../../../../core/utils/formatters.dart';
 import '../../../../core/utils/quantity_input_formatter.dart';
 import '../../../business_payments/domain/entities/payment.dart';
 import '../../../business_payments/presentation/widgets/payment_styles.dart';
+import '../../../business_payments/presentation/widgets/split_payment_dialog.dart';
 import '../../../business_reservations/domain/entities/reservation.dart';
 import '../../../business_reservations/presentation/widgets/sport_style.dart';
 import '../../domain/entities/new_sale.dart';
@@ -1333,6 +1334,86 @@ class _ModeToggle extends StatelessWidget {
   }
 }
 
+/// Cómo se cobra: un método (chips) o varios, repartiendo el total.
+class _PaymentChoice extends StatelessWidget {
+  const _PaymentChoice({required this.state});
+
+  final SaleCartState state;
+
+  Future<void> _split(BuildContext context) async {
+    final cubit = context.read<SaleCartCubit>();
+    final lines = await showSplitPaymentDialog(
+      context,
+      total: state.total,
+      initial: state.splitLines ?? const [],
+    );
+    if (lines != null) cubit.setSplit(lines);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final lines = state.splitLines;
+    if (lines != null) {
+      return Container(
+        key: const Key('split-summary'),
+        padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+        decoration: BoxDecoration(
+          color: AppColors.slate100,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                [
+                  for (final line in lines)
+                    '${line.method.label} ${AppFormatters.cop(line.amount)}',
+                ].join(' · '),
+                style: AppTypography.bodySm.copyWith(
+                  color: AppColors.onSurface,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            IconButton(
+              key: const Key('split-edit'),
+              tooltip: 'Editar el reparto',
+              onPressed: () => _split(context),
+              icon: const Icon(Icons.edit_outlined, size: 18),
+            ),
+            IconButton(
+              key: const Key('split-clear'),
+              tooltip: 'Pagar con un solo método',
+              onPressed: () => context.read<SaleCartCubit>().setSplit(null),
+              icon: const Icon(Icons.close_rounded, size: 18),
+            ),
+          ],
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _PaymentMethods(selected: state.paymentMethod, singleLine: true),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            key: const Key('split-open'),
+            onPressed: state.total > 0 ? () => _split(context) : null,
+            style: TextButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            icon: const Icon(Icons.call_split_rounded, size: 16),
+            label: const Text('Pagar con varios métodos'),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _PaymentMethods extends StatelessWidget {
   const _PaymentMethods({required this.selected, this.singleLine = false});
 
@@ -1554,6 +1635,7 @@ class _Checkout extends StatelessWidget {
           prev.products != curr.products ||
           prev.chargeNow != curr.chargeNow ||
           prev.paymentMethod != curr.paymentMethod ||
+          prev.splitLines != curr.splitLines ||
           prev.note != curr.note ||
           prev.linkToReservation != curr.linkToReservation,
       builder: (context, state) {
@@ -1582,10 +1664,7 @@ class _Checkout extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 // Una fila: así el resumen conserva espacio para la lista.
-                _PaymentMethods(
-                  selected: state.paymentMethod,
-                  singleLine: true,
-                ),
+                _PaymentChoice(state: state),
                 const SizedBox(height: 12),
               ],
               Row(
@@ -1666,6 +1745,7 @@ class _CompactCheckout extends StatelessWidget {
           prev.products != curr.products ||
           prev.chargeNow != curr.chargeNow ||
           prev.paymentMethod != curr.paymentMethod ||
+          prev.splitLines != curr.splitLines ||
           prev.note != curr.note ||
           prev.linkToReservation != curr.linkToReservation,
       builder: (context, state) {
@@ -1687,10 +1767,7 @@ class _CompactCheckout extends StatelessWidget {
                 const SizedBox(height: 8),
               ],
               if (payNow) ...[
-                _PaymentMethods(
-                  selected: state.paymentMethod,
-                  singleLine: true,
-                ),
+                _PaymentChoice(state: state),
                 const SizedBox(height: 8),
               ],
               if (state.message case final message?) _ErrorText(message),

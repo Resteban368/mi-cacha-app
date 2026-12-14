@@ -14,10 +14,12 @@ import '../../../business_coupons/presentation/widgets/redeem_coupon_dialog.dart
 import '../../../business_reservations/domain/entities/reservation.dart';
 import '../../domain/entities/new_payment.dart';
 import '../../domain/entities/payment.dart';
+import '../../domain/entities/payment_line.dart';
 import '../bloc/new_payment/new_payment_bloc.dart';
 import '../widgets/new_payment_coupon_card.dart';
 import '../widgets/new_payment_target_selector.dart';
 import '../widgets/payment_styles.dart';
+import '../widgets/split_payment_dialog.dart';
 
 /// Registrar un pago recibido en el negocio (efectivo, Nequi, etc.),
 /// asociándolo a un cliente o reserva específica si aplica.
@@ -79,6 +81,9 @@ class _NewPaymentPageState extends State<NewPaymentPage> {
 
   var _concept = PaymentConcept.anticipo;
   var _method = PaymentMethod.efectivo;
+
+  /// Pago dividido entre varios métodos; `null` si se paga con [_method].
+  List<PaymentLine>? _lines;
   var _autovalidate = AutovalidateMode.disabled;
 
   int get _amountValue => CopInputFormatter.parse(_amount.text);
@@ -98,7 +103,13 @@ class _NewPaymentPageState extends State<NewPaymentPage> {
       }
     }
     // Redibuja el total de la barra inferior al escribir el monto.
-    _amount.addListener(() => setState(() {}));
+    _amount.addListener(() {
+      // Si cambia el monto, el reparto ya no suma: se vuelve a elegir.
+      if (_lines != null && PaymentLine.sum(_lines!) != _amountValue) {
+        _lines = null;
+      }
+      setState(() {});
+    });
   }
 
   @override
@@ -188,7 +199,9 @@ class _NewPaymentPageState extends State<NewPaymentPage> {
       return;
     }
     FocusScope.of(context).unfocus();
-    final needsReference = NewPayment.requiresReference(_method);
+    final lines = _lines;
+    final needsReference =
+        lines == null && NewPayment.requiresReference(_method);
     context.read<NewPaymentBloc>().add(
       NewPaymentSubmitted(
         NewPayment(
@@ -198,8 +211,9 @@ class _NewPaymentPageState extends State<NewPaymentPage> {
           courtName: state.selectedReservation?.courtsLabel,
           reservationStart: state.selectedReservation?.start,
           amount: _amountValue,
-          method: _method,
+          method: lines?.first.method ?? _method,
           concept: _concept,
+          lines: lines,
           reference: needsReference ? _reference.text.trim() : null,
           note: _note.text.trim().isEmpty ? null : _note.text.trim(),
         ),
@@ -352,6 +366,7 @@ class _NewPaymentPageState extends State<NewPaymentPage> {
               reservationAmountPaid: state.selectedReservation?.displayPaid,
               concept: _concept,
               method: _method,
+              split: _lines != null,
               amount: _amountValue,
               onSubmit: _submit,
             ),
@@ -598,8 +613,75 @@ class _NewPaymentPageState extends State<NewPaymentPage> {
     ];
   }
 
+  Future<void> _splitPayment() async {
+    final lines = await showSplitPaymentDialog(
+      context,
+      total: _amountValue,
+      initial: _lines ?? const [],
+    );
+    if (lines == null || !mounted) return;
+    setState(() {
+      if (lines.length == 1) {
+        // Una sola parte es un pago normal con ese método.
+        _method = lines.first.method;
+        _reference.text = lines.first.reference ?? '';
+        _lines = null;
+      } else {
+        _lines = lines;
+      }
+    });
+  }
+
+  Widget _splitSummary(List<PaymentLine> lines) => Container(
+    key: const Key('split-summary'),
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(
+      color: AppColors.slate100,
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final line in lines)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 2),
+            child: Row(
+              children: [
+                Icon(line.method.icon, size: 16, color: line.method.color),
+                const SizedBox(width: 8),
+                Expanded(child: Text(line.method.label)),
+                Text(
+                  AppFormatters.cop(line.amount),
+                  style: AppTypography.bodyMd.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        const SizedBox(height: 4),
+        Row(
+          children: [
+            TextButton(
+              key: const Key('split-edit'),
+              onPressed: _splitPayment,
+              child: const Text('Editar'),
+            ),
+            TextButton(
+              key: const Key('split-clear'),
+              onPressed: () => setState(() => _lines = null),
+              child: const Text('Pagar con un solo método'),
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
+
   List<Widget> _methodAndNoteCards() {
-    final needsReference = NewPayment.requiresReference(_method);
+    final lines = _lines;
+    final needsReference =
+        lines == null && NewPayment.requiresReference(_method);
     return [
       _SectionCard(
         title: 'Método de pago',
@@ -607,32 +689,45 @@ class _NewPaymentPageState extends State<NewPaymentPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final isCompact = constraints.maxWidth < 400;
-                final crossAxisCount = isCompact ? 2 : 3;
-                return GridView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: crossAxisCount,
-                    crossAxisSpacing: 8,
-                    mainAxisSpacing: 8,
-                    mainAxisExtent: 58,
-                  ),
-                  itemCount: PaymentMethod.selectable.length,
-                  itemBuilder: (context, index) {
-                    final method = PaymentMethod.selectable[index];
-                    final isSelected = method == _method;
-                    return _MethodCardTile(
-                      method: method,
-                      selected: isSelected,
-                      onTap: () => setState(() => _method = method),
-                    );
-                  },
-                );
-              },
-            ),
+            if (lines != null)
+              _splitSummary(lines)
+            else
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final isCompact = constraints.maxWidth < 400;
+                  final crossAxisCount = isCompact ? 2 : 3;
+                  return GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: crossAxisCount,
+                      crossAxisSpacing: 8,
+                      mainAxisSpacing: 8,
+                      mainAxisExtent: 58,
+                    ),
+                    itemCount: PaymentMethod.selectable.length,
+                    itemBuilder: (context, index) {
+                      final method = PaymentMethod.selectable[index];
+                      final isSelected = method == _method;
+                      return _MethodCardTile(
+                        method: method,
+                        selected: isSelected,
+                        onTap: () => setState(() => _method = method),
+                      );
+                    },
+                  );
+                },
+              ),
+            if (lines == null)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  key: const Key('split-open'),
+                  onPressed: _amountValue > 0 ? _splitPayment : null,
+                  icon: const Icon(Icons.call_split_rounded, size: 18),
+                  label: const Text('Pagar con varios métodos'),
+                ),
+              ),
             AnimatedSize(
               duration: const Duration(milliseconds: 200),
               alignment: Alignment.topCenter,
@@ -973,6 +1068,7 @@ class _SummaryPanel extends StatelessWidget {
     this.reservationAmountPaid,
     required this.concept,
     required this.method,
+    this.split = false,
     required this.amount,
     required this.onSubmit,
   });
@@ -984,6 +1080,9 @@ class _SummaryPanel extends StatelessWidget {
   final int? reservationAmountPaid;
   final PaymentConcept concept;
   final PaymentMethod method;
+
+  /// Pago dividido entre varios métodos.
+  final bool split;
   final int amount;
   final VoidCallback onSubmit;
 
@@ -1105,8 +1204,8 @@ class _SummaryPanel extends StatelessWidget {
                 ),
                 _SummaryRow(
                   label: 'Método registrado',
-                  value: method.label,
-                  dotColor: method.color,
+                  value: split ? 'Varios métodos' : method.label,
+                  dotColor: split ? AppColors.slate500 : method.color,
                 ),
                 if (hasReservation) ...[
                   const SizedBox(height: 8),

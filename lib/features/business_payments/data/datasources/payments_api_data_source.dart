@@ -6,6 +6,7 @@ import '../../../../core/network/api_exception.dart';
 import '../../../../core/session/active_cash_register.dart';
 import '../../domain/entities/new_payment.dart';
 import '../../domain/entities/payment.dart';
+import '../../domain/entities/payment_line.dart';
 import '../../domain/entities/payments_report.dart';
 import 'payments_data_source.dart';
 
@@ -98,6 +99,8 @@ class PaymentsApiDataSource implements PaymentsDataSource {
   Future<Payment> create(NewPayment payment) async {
     final reference = payment.reference?.trim();
     final note = payment.note?.trim();
+    final lines = payment.lines;
+    if (lines != null && lines.length > 1) return _createSplit(payment, lines);
     final response = await apiCall(
       () => _dio.post<Map<String, dynamic>>(
         _path,
@@ -118,6 +121,62 @@ class PaymentsApiDataSource implements PaymentsDataSource {
       ),
     );
     return fromJson(response.data!);
+  }
+
+  static String? _nonEmpty(String? text) {
+    final value = text?.trim();
+    return value == null || value.isEmpty ? null : value;
+  }
+
+  /// Pago repartido entre varios métodos: la API crea un pago por método.
+  /// Se devuelve el primero con el monto total, para mostrar el resultado.
+  Future<Payment> _createSplit(
+    NewPayment payment,
+    List<PaymentLine> lines,
+  ) async {
+    final note = payment.note?.trim();
+    final response = await apiCall(
+      () => _dio.post<List<dynamic>>(
+        '$_path/split',
+        data: {
+          'customerName': payment.customerName.trim(),
+          'concept': payment.concept.name.toUpperCase(),
+          'lines': [
+            for (final line in lines)
+              {
+                'method': line.method.apiCode,
+                'amount': line.amount,
+                'reference': ?_nonEmpty(line.reference),
+              },
+          ],
+          if (payment.reservationId != null &&
+              payment.reservationId!.isNotEmpty)
+            'reservationId': payment.reservationId,
+          if (note != null && note.isNotEmpty) 'note': note,
+          'registerId': ?_register?.id,
+        },
+      ),
+    );
+    final created = [
+      for (final item in response.data ?? const [])
+        fromJson(item as Map<String, dynamic>),
+    ];
+    final first = created.first;
+    return Payment(
+      id: first.id,
+      customerName: first.customerName,
+      amount: PaymentLine.sum(lines),
+      method: first.method,
+      concept: first.concept,
+      receivedAt: first.receivedAt,
+      status: first.status,
+      courtName: first.courtName,
+      reservationStart: first.reservationStart,
+      note: first.note,
+      registeredByBusiness: first.registeredByBusiness,
+      courtAmount: created.fold<int>(0, (sum, p) => sum + p.courtAmount),
+      productsAmount: created.fold<int>(0, (sum, p) => sum + p.productsAmount),
+    );
   }
 
   /// Bono usado para pagar una reserva, como pago que no suma dinero. Uno

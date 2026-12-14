@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 
 import 'payment.dart';
+import 'payment_line.dart';
 
 /// Datos para registrar un pago manualmente desde el negocio.
 class NewPayment extends Equatable {
@@ -15,6 +16,7 @@ class NewPayment extends Equatable {
     this.reservationStart,
     this.reference,
     this.note,
+    this.lines,
   });
 
   final String customerName;
@@ -27,6 +29,10 @@ class NewPayment extends Equatable {
   final DateTime? reservationStart;
   final String? reference;
   final String? note;
+
+  /// Pago dividido entre varios métodos (suman [amount]); `null` si se paga
+  /// con uno solo ([method]).
+  final List<PaymentLine>? lines;
 
   /// Si el medio de pago pide referencia bancaria / comprobante (opcional).
   static bool requiresReference(PaymentMethod method) =>
@@ -44,5 +50,6 @@ class NewPayment extends Equatable {
     reservationStart,
     reference,
     note,
+    lines,
   ];
 }

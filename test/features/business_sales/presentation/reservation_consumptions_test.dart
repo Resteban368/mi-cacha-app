@@ -281,6 +281,45 @@ void main() {
     expect(sent.note, 'Bien fría');
   });
 
+  testWidgets('cobrar ya dividido: reparte el total entre dos métodos', (
+    tester,
+  ) async {
+    final r = _reservation();
+    when(() => get(any())).thenAnswer((_) async => r);
+    when(() => createSale(any())).thenAnswer((_) async => _sale());
+    await pumpDetail(tester, r);
+    await tester.tap(find.byKey(const Key('add-consumption')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('add-p2')));
+    await tester.tap(find.byKey(const Key('mode-charge-now')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('split-open')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find
+          .descendant(
+            of: find.byType(AlertDialog),
+            matching: find.byType(TextField),
+          )
+          .first,
+      '1000',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('split-add')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('split-confirm')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('split-summary')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('submit-sale')));
+    await tester.pumpAndSettle();
+    final sent =
+        verify(() => createSale(captureAny())).captured.single as NewSale;
+    expect(sent.lines, hasLength(2));
+    expect(sent.lines!.map((l) => l.amount), [1000, 1500]);
+  });
+
   for (final size in const [Size(320, 640), Size(390, 844)]) {
     testWidgets('carrito en celular de ${size.width.toInt()} px', (
       tester,

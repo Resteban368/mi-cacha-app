@@ -1,6 +1,8 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mi_cancha/core/network/api_exception.dart';
+import 'package:mi_cancha/features/business_payments/domain/entities/payment.dart';
+import 'package:mi_cancha/features/business_payments/domain/entities/payment_line.dart';
 import 'package:mi_cancha/features/business_sales/domain/entities/new_sale.dart';
 import 'package:mi_cancha/features/business_sales/domain/entities/product.dart';
 import 'package:mi_cancha/features/business_sales/domain/entities/sale.dart';
@@ -81,6 +83,53 @@ void main() {
           ..remove('p1');
       },
       verify: (cubit) => expect(cubit.state.isEmpty, isTrue),
+    );
+
+    blocTest<SaleCartCubit, SaleCartState>(
+      'pago dividido: envía las partes y cambiar el carrito las descarta',
+      setUp: () => when(
+        () => createSale(any()),
+      ).thenAnswer((_) async => _sale('s1', 10000)),
+      build: build,
+      act: (cubit) async {
+        await cubit.load();
+        cubit.setQuantity('p1', 2);
+        cubit.setSplit(const [
+          PaymentLine(method: PaymentMethod.efectivo, amount: 4000),
+          PaymentLine(method: PaymentMethod.nequi, amount: 6000),
+        ]);
+        expect(cubit.state.splitLines, hasLength(2));
+        // Con otro total el reparto ya no suma: se descarta.
+        cubit.add('p1');
+        expect(cubit.state.splitLines, isNull);
+        cubit.setSplit(const [
+          PaymentLine(method: PaymentMethod.efectivo, amount: 4000),
+          PaymentLine(method: PaymentMethod.nequi, amount: 11000),
+        ]);
+        await cubit.submit();
+      },
+      verify: (cubit) {
+        final sent =
+            verify(() => createSale(captureAny())).captured.single as NewSale;
+        expect(sent.lines, hasLength(2));
+        expect(PaymentLine.sum(sent.lines!), 15000);
+      },
+    );
+
+    blocTest<SaleCartCubit, SaleCartState>(
+      'una sola parte equivale a elegir ese método',
+      build: build,
+      act: (cubit) async {
+        await cubit.load();
+        cubit.setQuantity('p1', 1);
+        cubit.setSplit(const [
+          PaymentLine(method: PaymentMethod.nequi, amount: 5000),
+        ]);
+      },
+      verify: (cubit) {
+        expect(cubit.state.splitLines, isNull);
+        expect(cubit.state.paymentMethod, 'NEQUI');
+      },
     );
 
     blocTest<SaleCartCubit, SaleCartState>(

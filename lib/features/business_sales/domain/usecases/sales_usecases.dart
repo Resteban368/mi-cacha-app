@@ -112,7 +112,7 @@ class CreateSale implements UseCase<Sale, NewSale> {
     if (lines.any((e) => e.value > NewSale.maxQuantity)) {
       throw ArgumentError('Máximo ${NewSale.maxQuantity} por producto.');
     }
-    if (sale.isWalkIn && sale.paymentMethod == null) {
+    if (sale.isWalkIn && !sale.hasPayment) {
       throw ArgumentError('Elige cómo te pagaron.');
     }
     return _repository.createSale(sale);

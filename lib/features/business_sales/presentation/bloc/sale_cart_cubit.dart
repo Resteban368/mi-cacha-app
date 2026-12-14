@@ -2,6 +2,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/network/api_exception.dart';
+import '../../../business_payments/domain/entities/payment_line.dart';
 import '../../../business_reservations/domain/entities/reservation.dart';
 import '../../../business_reservations/domain/usecases/get_day_reservations.dart';
 import '../../domain/entities/new_sale.dart';
@@ -22,6 +23,7 @@ final class SaleCartState extends Equatable {
     this.products = const [],
     this.quantities = const {},
     this.paymentMethod = 'EFECTIVO',
+    this.splitLines,
     this.chargeNow = false,
     this.query = '',
     this.category,
@@ -50,6 +52,10 @@ final class SaleCartState extends Equatable {
 
   /// `code` del método de pago (venta suelta o consumo cobrado ya).
   final String paymentMethod;
+
+  /// Pago dividido entre varios métodos (suman el total del carrito); `null`
+  /// si se cobra con [paymentMethod]. Se descarta al cambiar el total.
+  final List<PaymentLine>? splitLines;
 
   /// En un consumo de reserva: cobrarlo ya en vez de sumarlo al saldo.
   final bool chargeNow;
@@ -116,6 +122,7 @@ final class SaleCartState extends Equatable {
     List<Product>? products,
     Map<String, double>? quantities,
     String? paymentMethod,
+    List<PaymentLine>? Function()? splitLines,
     bool? chargeNow,
     String? query,
     ProductCategory? Function()? category,
@@ -132,6 +139,7 @@ final class SaleCartState extends Equatable {
     products: products ?? this.products,
     quantities: quantities ?? this.quantities,
     paymentMethod: paymentMethod ?? this.paymentMethod,
+    splitLines: splitLines != null ? splitLines() : this.splitLines,
     chargeNow: chargeNow ?? this.chargeNow,
     query: query ?? this.query,
     category: category != null ? category() : this.category,
@@ -151,6 +159,7 @@ final class SaleCartState extends Equatable {
     products,
     quantities,
     paymentMethod,
+    splitLines,
     chargeNow,
     query,
     category,
@@ -257,11 +266,27 @@ class SaleCartCubit extends Cubit<SaleCartState> {
     } else {
       quantities[productId] = value;
     }
-    emit(state.copyWith(quantities: quantities, message: () => null));
+    // Con otro total, el reparto del pago ya no suma.
+    emit(
+      state.copyWith(
+        quantities: quantities,
+        splitLines: () => null,
+        message: () => null,
+      ),
+    );
   }
 
   void selectPaymentMethod(String code) =>
-      emit(state.copyWith(paymentMethod: code));
+      emit(state.copyWith(paymentMethod: code, splitLines: () => null));
+
+  /// Cobra con varios métodos; `null` (o una sola parte) vuelve a uno solo.
+  void setSplit(List<PaymentLine>? lines) {
+    if (lines != null && lines.length == 1) {
+      selectPaymentMethod(lines.single.method.apiCode!);
+      return;
+    }
+    emit(state.copyWith(splitLines: () => lines));
+  }
 
   void setChargeNow(bool chargeNow) =>
       emit(state.copyWith(chargeNow: chargeNow));
@@ -276,7 +301,13 @@ class SaleCartCubit extends Cubit<SaleCartState> {
   /// Vacía el carrito.
   void clear() {
     if (state.submit == SaleCartSubmit.sending) return;
-    emit(state.copyWith(quantities: const {}, message: () => null));
+    emit(
+      state.copyWith(
+        quantities: const {},
+        splitLines: () => null,
+        message: () => null,
+      ),
+    );
   }
 
   Future<void> submit({String? reservationId, String? reference}) async {
@@ -298,6 +329,9 @@ class SaleCartCubit extends Cubit<SaleCartState> {
               ? state.paymentMethod
               : null,
           reference: reference,
+          lines: reservationId == null || state.chargeNow
+              ? state.splitLines
+              : null,
           note: state.note.isEmpty ? null : state.note,
         ),
       );

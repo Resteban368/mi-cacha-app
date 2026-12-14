@@ -27,7 +27,10 @@ class SaleTile extends StatelessWidget {
     };
     final meta = [
       if (title != null) AppFormatters.time(sale.createdAt),
-      if (method != null) method.label,
+      if (sale.isMixedPayment)
+        'Mixto: ${sale.paymentMethods.map((c) => PaymentMethod.fromApi(c).label).join(' + ')}'
+      else if (method != null)
+        method.label,
       if (voided)
         'Anulada${sale.voidReason == null ? '' : ': ${sale.voidReason}'}',
     ].join(' · ');

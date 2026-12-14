@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mi_cancha/features/business_payments/data/datasources/payments_api_data_source.dart';
 import 'package:mi_cancha/features/business_payments/domain/entities/new_payment.dart';
 import 'package:mi_cancha/features/business_payments/domain/entities/payment.dart';
+import 'package:mi_cancha/features/business_payments/domain/entities/payment_line.dart';
 
 import '../../../helpers/api_dio.dart';
 import '../../../helpers/fake_http_adapter.dart';
@@ -177,6 +178,60 @@ void main() {
     final body = _body(adapter.requests.single.data) as Map<String, dynamic>;
     expect(body.containsKey('customerId'), isFalse);
     expect(body['reservationId'], 'res-1');
+  });
+
+  test('pago dividido: un solo envío con una parte por método', () async {
+    adapter.handler = (_) => (
+      200,
+      [
+        {...payment(id: 'a', method: 'EFECTIVO'), 'amount': 30000},
+        {...payment(id: 'b', method: 'NEQUI'), 'amount': 20000},
+      ],
+    );
+
+    final created = await source.create(
+      const NewPayment(
+        customerName: 'Camilo Méndez',
+        amount: 50000,
+        method: PaymentMethod.efectivo,
+        concept: PaymentConcept.total,
+        reservationId: 'r1',
+        lines: [
+          PaymentLine(method: PaymentMethod.efectivo, amount: 30000),
+          PaymentLine(
+            method: PaymentMethod.nequi,
+            amount: 20000,
+            reference: ' N-1 ',
+          ),
+        ],
+      ),
+    );
+
+    final request = adapter.requests.single;
+    expect(request.path, endsWith('/business/payments/split'));
+    expect(_body(request.data), {
+      'customerName': 'Camilo Méndez',
+      'concept': 'TOTAL',
+      'lines': [
+        {'method': 'EFECTIVO', 'amount': 30000},
+        {'method': 'NEQUI', 'amount': 20000, 'reference': 'N-1'},
+      ],
+      'reservationId': 'r1',
+    });
+    expect(created.amount, 50000);
+  });
+
+  test('una sola parte se envía como un pago normal', () async {
+    await source.create(
+      const NewPayment(
+        customerName: 'Camilo Méndez',
+        amount: 50000,
+        method: PaymentMethod.efectivo,
+        concept: PaymentConcept.total,
+        lines: [PaymentLine(method: PaymentMethod.efectivo, amount: 50000)],
+      ),
+    );
+    expect(adapter.requests.single.path, isNot(endsWith('/split')));
   });
 
   test('"Otro medio" no se ofrece al registrar un pago', () {

@@ -62,6 +62,7 @@ class Sale extends Equatable {
     this.voidReason,
     this.voidedAt,
     this.paymentMethod,
+    this.paymentMethods = const [],
     this.courtName,
     this.reservationStart,
     this.reservationPaid = false,
@@ -88,6 +89,12 @@ class Sale extends Equatable {
   /// `code` del método con que se pagó (venta suelta o consumo cobrado ya);
   /// `null` si el consumo se cargó al saldo de la reserva.
   final String? paymentMethod;
+
+  /// Métodos con que se pagó, uno por parte: más de uno es un pago dividido.
+  final List<String> paymentMethods;
+
+  /// Se pagó con varios métodos.
+  bool get isMixedPayment => paymentMethods.length > 1;
 
   /// Cancha e inicio de la reserva de un consumo.
   final String? courtName;
@@ -129,6 +136,7 @@ class Sale extends Equatable {
     createdAt,
     items,
     paymentMethod,
+    paymentMethods,
     courtName,
     reservationStart,
     reservationPaid,

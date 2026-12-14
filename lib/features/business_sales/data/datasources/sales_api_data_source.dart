@@ -100,6 +100,11 @@ class SalesApiDataSource implements SalesDataSource {
     ];
   }
 
+  static String? _nonEmpty(String? text) {
+    final value = text?.trim();
+    return value == null || value.isEmpty ? null : value;
+  }
+
   @override
   Future<Sale> createSale(NewSale sale) async {
     final customer = sale.customerName?.trim();
@@ -114,7 +119,17 @@ class SalesApiDataSource implements SalesDataSource {
             for (final MapEntry(:key, :value) in sale.quantities.entries)
               if (value > 0) {'productId': key, 'quantity': value},
           ],
-          if (sale.paymentMethod case final method?)
+          if (sale.lines case final lines? when lines.length > 1)
+            'payments': [
+              for (final line in lines)
+                {
+                  'method': line.method.apiCode,
+                  'amount': line.amount,
+                  'reference': ?_nonEmpty(line.reference),
+                  'registerId': ?_register?.id,
+                },
+            ]
+          else if (sale.paymentMethod case final method?)
             'payment': {
               'method': method,
               if (reference != null && reference.isNotEmpty)
@@ -190,6 +205,10 @@ class SalesApiDataSource implements SalesDataSource {
           ),
     ],
     paymentMethod: json['paymentMethod'] as String?,
+    paymentMethods: [
+      for (final code in json['paymentMethods'] as List<dynamic>? ?? const [])
+        code as String,
+    ],
     courtName: json['courtName'] as String?,
     reservationStart: switch (json['reservationStart']) {
       final String at => DateTime.parse(at).toLocal(),
