@@ -111,6 +111,17 @@ final class Subscription extends Equatable {
   /// La prueba terminó: debe comprar un plan para seguir operando.
   final bool trialExpired;
 
+  /// Duración de la prueba gratuita, en días.
+  static const trialLength = 15;
+
+  /// Está en prueba gratuita (vigente o vencida).
+  bool get isTrial => trialDaysLeft != null;
+
+  /// Día de la prueba en que va (1 a [trialLength]); `null` fuera de prueba.
+  int? get trialDay => trialDaysLeft == null
+      ? null
+      : (trialLength - trialDaysLeft! + 1).clamp(1, trialLength);
+
   /// Un plan de pago que vence en 3 días o menos (todavía sin vencer).
   bool get isExpiringSoon =>
       !inGrace && !planExpired && planDaysLeft != null && planDaysLeft! <= 3;

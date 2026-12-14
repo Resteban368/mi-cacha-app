@@ -30,6 +30,7 @@ class SubscriptionCard extends StatelessWidget {
     final actionLabel = plan.isPaidPlan
         ? 'Agregar más canchas'
         : switch (plan.nextPlanName) {
+            final _? when plan.trialExpired => 'Contactar por WhatsApp',
             final next? => 'Cambiar al plan $next',
             null => null,
           };
@@ -61,13 +62,26 @@ class SubscriptionCard extends StatelessWidget {
               children: [
                 _Header(plan: plan),
                 const SizedBox(height: 12),
-                _Price(plan: plan),
+                if (plan.isTrial)
+                  _TrialInfo(plan: plan)
+                else
+                  _Price(plan: plan),
                 if (plan.isPaidPlan) ...[
                   const SizedBox(height: 8),
                   _ContractedCourts(courtLimit: plan.courtLimit),
                 ],
                 const SizedBox(height: 12),
                 _Dates(plan: plan),
+                if (plan.isTrial && plan.trialExpired) ...[
+                  const SizedBox(height: 8),
+                  const _ExpiryNotice(
+                    text:
+                        'Prueba vencida: solo puedes consultar tu información. '
+                        'Escríbenos por WhatsApp al +57 320 880 6654 para '
+                        'activar tu plan.',
+                    severe: true,
+                  ),
+                ],
                 if (_expiryNotice(plan) case final notice?) ...[
                   const SizedBox(height: 8),
                   _ExpiryNotice(text: notice, severe: plan.planExpired),
@@ -237,6 +251,82 @@ class _StatusBadge extends StatelessWidget {
           Text(
             active ? 'Activa' : 'Inactiva',
             style: AppTypography.labelSm.copyWith(color: color),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Prueba gratuita: duración de 15 días y el día en que va.
+class _TrialInfo extends StatelessWidget {
+  const _TrialInfo({required this.plan});
+
+  final Subscription plan;
+
+  @override
+  Widget build(BuildContext context) {
+    final expired = plan.trialExpired;
+    final day = plan.trialDay ?? 1;
+    final left = plan.trialDaysLeft ?? 0;
+    final color = expired ? AppColors.statusDue : AppColors.brandTeal;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceContainerLow.withValues(alpha: 0.7),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Prueba gratuita',
+            style: AppTypography.labelMd.copyWith(
+              color: AppColors.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: expired
+                      ? 'Vencida'
+                      : '${Subscription.trialLength} días',
+                  style: AppTypography.displayLg.copyWith(
+                    fontSize: 28,
+                    color: color,
+                  ),
+                ),
+                TextSpan(
+                  text: expired ? '' : ' de prueba · \$0',
+                  style: AppTypography.bodyMd.copyWith(
+                    color: AppColors.onSurfaceVariant,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: LinearProgressIndicator(
+              key: const Key('trial-progress'),
+              value: expired ? 1 : day / Subscription.trialLength,
+              minHeight: 8,
+              color: color,
+              backgroundColor: AppColors.surfaceContainerLowest,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            expired
+                ? 'Terminó tu prueba de ${Subscription.trialLength} días'
+                : 'Día $day de ${Subscription.trialLength} · '
+                      '${left == 1 ? 'queda 1 día' : 'quedan $left días'}',
+            key: const Key('trial-day'),
+            style: AppTypography.labelMd.copyWith(color: AppColors.onSurface),
           ),
         ],
       ),

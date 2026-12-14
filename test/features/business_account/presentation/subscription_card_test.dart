@@ -72,4 +72,55 @@ void main() {
     expect(find.text('Descuento'), findsOneWidget);
     expect(find.text('Ventas e inventario'), findsNothing);
   });
+
+  Future<void> pumpTrial(
+    WidgetTester tester, {
+    required int daysLeft,
+    bool expired = false,
+  }) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: SubscriptionCard(
+              subscription: Subscription(
+                planName: 'Prueba',
+                monthlyPrice: 0,
+                since: DateTime(2026, 12, 9),
+                nextPayment: DateTime(2026, 12, 24),
+                courtLimit: 2,
+                courtsInUse: 1,
+                benefits: const [],
+                nextPlanName: 'Mi Cancha',
+                trialDaysLeft: daysLeft,
+                trialExpired: expired,
+              ),
+              onUpgrade: () {},
+              onRequestMoreCourts: () {},
+              onBillingHistory: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+  }
+
+  testWidgets('prueba: muestra 15 días y el día en que va', (tester) async {
+    await pumpTrial(tester, daysLeft: 10);
+
+    expect(find.textContaining('15 días'), findsWidgets);
+    expect(find.text('Día 6 de 15 · quedan 10 días'), findsOneWidget);
+    expect(find.textContaining('COP / mes'), findsNothing);
+    expect(find.text('Cambiar al plan Mi Cancha'), findsOneWidget);
+  });
+
+  testWidgets('prueba vencida: avisa y ofrece WhatsApp', (tester) async {
+    await pumpTrial(tester, daysLeft: 0, expired: true);
+
+    expect(find.text('Vencida'), findsOneWidget);
+    expect(find.textContaining('Prueba vencida'), findsOneWidget);
+    expect(find.textContaining('320 880 6654'), findsOneWidget);
+    expect(find.text('Contactar por WhatsApp'), findsOneWidget);
+  });
 }
