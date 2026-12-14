@@ -68,6 +68,9 @@ class _CouponFormDialogState extends State<_CouponFormDialog> {
   late final _required = TextEditingController(
     text: '${widget.coupon?.requiredReservations ?? 10}',
   );
+  late final _minAmount = TextEditingController(
+    text: widget.coupon?.minAmount?.toString(),
+  );
   late final _percent = TextEditingController(
     text: widget.coupon?.percent?.toString(),
   );
@@ -90,6 +93,7 @@ class _CouponFormDialogState extends State<_CouponFormDialog> {
     _name.dispose();
     _description.dispose();
     _required.dispose();
+    _minAmount.dispose();
     _percent.dispose();
     _max.dispose();
     super.dispose();
@@ -179,6 +183,7 @@ class _CouponFormDialogState extends State<_CouponFormDialog> {
         id: widget.coupon?.id,
         name: _name.text,
         requiredReservations: int.tryParse(_required.text.trim()) ?? 0,
+        minAmount: int.tryParse(_minAmount.text.trim()),
         rewardType: _type,
         percent: int.tryParse(_percent.text.trim()),
         rewardDescription: _description.text,
@@ -234,7 +239,20 @@ class _CouponFormDialogState extends State<_CouponFormDialog> {
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               decoration: const InputDecoration(
                 labelText: 'Reservas a llenar',
-                helperText: 'Jugadas y pagadas por completo',
+                helperText:
+                    'Pagadas por completo (no hace falta que se jueguen)',
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              key: const Key('coupon-min-amount'),
+              controller: _minAmount,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              decoration: const InputDecoration(
+                labelText: 'Monto mínimo por reserva (opcional)',
+                prefixText: r'$ ',
+                helperText: 'Solo cuenta si cada reserva vale al menos esto',
               ),
             ),
             const SizedBox(height: 16),

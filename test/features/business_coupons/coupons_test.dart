@@ -57,6 +57,7 @@ void main() {
       id: null,
       name: name,
       requiredReservations: 10,
+      minAmount: null,
       rewardType: percent == null
           ? CouponRewardType.freeCourt
           : CouponRewardType.percent,
@@ -100,6 +101,7 @@ void main() {
         id: null,
         name: ' Frecuente ',
         requiredReservations: 10,
+        minAmount: null,
         rewardType: CouponRewardType.freeCourt,
         percent: null,
         rewardDescription: 'Una hora gratis',
@@ -111,6 +113,7 @@ void main() {
         'rewardDescription': 'Una hora gratis',
         'expiresOn': '2026-12-31',
         'maxRedemptions': null,
+        'minAmount': null,
         'requiredReservations': 10,
         'rewardType': 'FREE_COURT',
       });
@@ -127,6 +130,7 @@ void main() {
       id: null,
       name: 'Frecuente',
       requiredReservations: 10,
+      minAmount: null,
       rewardType: CouponRewardType.freeCourt,
       percent: null,
       rewardDescription: 'Premio',
@@ -589,30 +593,31 @@ void main() {
 
     tearDown(() => cubit.close());
 
-    testWidgets('muestra cabecera de resumen, tracker de sellos y sección de próximos', (
-      tester,
-    ) async {
-      await cubit.load('c-1');
-      await cubit.selectStatus(CouponCardStatus.inProgress);
+    testWidgets(
+      'muestra cabecera de resumen, tracker de sellos y sección de próximos',
+      (tester) async {
+        await cubit.load('c-1');
+        await cubit.selectStatus(CouponCardStatus.inProgress);
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: BlocProvider.value(
-              value: cubit,
-              child: const CouponDetailPage(),
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: BlocProvider.value(
+                value: cubit,
+                child: const CouponDetailPage(),
+              ),
             ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.text('Frecuente'), findsWidgets);
-      expect(find.text('Una hora gratis'), findsWidgets);
-      expect(find.text('Pepe Gómez'), findsWidgets);
-      expect(find.textContaining('¡Próximos a ganar!'), findsOneWidget);
-      expect(find.text('¡Falta 1!'), findsOneWidget);
-    });
+        expect(find.text('Frecuente'), findsWidgets);
+        expect(find.text('Una hora gratis'), findsWidgets);
+        expect(find.text('Pepe Gómez'), findsWidgets);
+        expect(find.textContaining('¡Próximos a ganar!'), findsOneWidget);
+        expect(find.text('¡Falta 1!'), findsOneWidget);
+      },
+    );
   });
 
   group('showCouponRedemptionsSheet', () {
@@ -644,11 +649,8 @@ void main() {
       repository = _MockRepository();
       when(() => repository.coupon('c-1')).thenAnswer((_) async => _coupon);
       when(
-        () => repository.cards(
-          'c-1',
-          status: CouponCardStatus.redeemed,
-          page: 1,
-        ),
+        () =>
+            repository.cards('c-1', status: CouponCardStatus.redeemed, page: 1),
       ).thenAnswer((_) async => (items: [redeemedCard], total: 1));
 
       if (sl.isRegistered<CouponDetailCubit>()) {
@@ -668,49 +670,42 @@ void main() {
       }
     });
 
-    testWidgets('muestra modal con lista de personas redimidas y permite filtrar', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: Builder(
-              builder: (context) => ElevatedButton(
-                onPressed: () => showCouponRedemptionsSheet(
-                  context,
-                  coupon: _coupon,
+    testWidgets(
+      'muestra modal con lista de personas redimidas y permite filtrar',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => ElevatedButton(
+                  onPressed: () =>
+                      showCouponRedemptionsSheet(context, coupon: _coupon),
+                  child: const Text('Abrir modal redimidos'),
                 ),
-                child: const Text('Abrir modal redimidos'),
               ),
             ),
           ),
-        ),
-      );
+        );
 
-      await tester.tap(find.text('Abrir modal redimidos'));
-      await tester.pumpAndSettle();
+        await tester.tap(find.text('Abrir modal redimidos'));
+        await tester.pumpAndSettle();
 
-      expect(find.text('Clientes que han redimido'), findsOneWidget);
-      expect(find.text('Carlos Pibe'), findsOneWidget);
-      expect(find.textContaining('315 123 4567'), findsOneWidget);
-      expect(find.text('Cancha gratis'), findsOneWidget);
-      expect(find.textContaining('Descuento: \$50.000'), findsOneWidget);
+        expect(find.text('Clientes que han redimido'), findsOneWidget);
+        expect(find.text('Carlos Pibe'), findsOneWidget);
+        expect(find.textContaining('315 123 4567'), findsOneWidget);
+        expect(find.text('Cancha gratis'), findsOneWidget);
+        expect(find.textContaining('Descuento: \$50.000'), findsOneWidget);
 
-      // Probar filtro de búsqueda local
-      await tester.enterText(
-        find.byType(TextField),
-        'Pibe',
-      );
-      await tester.pump();
-      expect(find.text('Carlos Pibe'), findsOneWidget);
+        // Probar filtro de búsqueda local
+        await tester.enterText(find.byType(TextField), 'Pibe');
+        await tester.pump();
+        expect(find.text('Carlos Pibe'), findsOneWidget);
 
-      await tester.enterText(
-        find.byType(TextField),
-        'Nadie',
-      );
-      await tester.pump();
-      expect(find.text('Carlos Pibe'), findsNothing);
-      expect(find.text('No se encontraron clientes'), findsOneWidget);
-    });
+        await tester.enterText(find.byType(TextField), 'Nadie');
+        await tester.pump();
+        expect(find.text('Carlos Pibe'), findsNothing);
+        expect(find.text('No se encontraron clientes'), findsOneWidget);
+      },
+    );
   });
 }

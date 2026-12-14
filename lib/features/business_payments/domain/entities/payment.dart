@@ -103,6 +103,7 @@ class Payment extends Equatable {
     this.productsAmount = 0,
     this.couponDetail,
     this.appliedBy,
+    this.loyaltyStampCoupon,
   }) : courtAmount = courtAmount ?? amount - productsAmount;
 
   final String id;
@@ -140,6 +141,10 @@ class Payment extends Equatable {
   /// Solo en un pago con cupón: quien lo aplicó.
   final String? appliedBy;
 
+  /// Nombre del cupón de fidelización al que este pago le sumó un sello (por
+  /// dejar la reserva pagada por completo); `null` si no sumó ninguno.
+  final String? loyaltyStampCoupon;
+
   /// Pago con cupón: no entró dinero.
   bool get isCoupon => method == PaymentMethod.cupon;
 
@@ -167,6 +172,7 @@ class Payment extends Equatable {
     productsAmount: productsAmount,
     couponDetail: couponDetail,
     appliedBy: appliedBy,
+    loyaltyStampCoupon: loyaltyStampCoupon,
   );
 
   @override
@@ -188,5 +194,6 @@ class Payment extends Equatable {
     productsAmount,
     couponDetail,
     appliedBy,
+    loyaltyStampCoupon,
   ];
 }

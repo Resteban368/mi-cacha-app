@@ -564,7 +564,7 @@ void main() {
           initialState: NewPaymentState(selectedReservation: r),
         );
         setSize(tester, const Size(390, 1400));
-        bool? result;
+        NewPaymentResult? result;
         router = GoRouter(
           initialLocation: '/inicio',
           routes: [
@@ -583,10 +583,10 @@ void main() {
         );
         await tester.pumpWidget(MaterialApp.router(routerConfig: router));
         await tester.pumpAndSettle();
-        final pending = router.push<bool>('/pago');
+        final pending = router.push<NewPaymentResult>('/pago');
         unawaited(pending.then((value) => result = value));
         await tester.pumpAndSettle();
-        expect(result, isTrue);
+        expect(result?.created, isTrue);
       });
 
       testWidgets('si los bonos fallan ofrece reintentar', (tester) async {
@@ -637,10 +637,12 @@ void main() {
         ],
       );
       await tester.pumpWidget(MaterialApp.router(routerConfig: router));
-      final result = router.push<bool>(AppRoutes.businessNewPayment);
+      final result = router.push<NewPaymentResult>(
+        AppRoutes.businessNewPayment,
+      );
       await tester.pumpAndSettle();
 
-      expect(await result, isTrue);
+      expect((await result)?.created, isTrue);
       expect(find.text('payments-page'), findsOneWidget);
     });
 

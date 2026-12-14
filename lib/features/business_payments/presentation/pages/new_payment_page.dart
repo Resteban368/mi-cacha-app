@@ -32,6 +32,10 @@ class NewPaymentArgs {
   final int? amount;
 }
 
+/// Resultado al volver de "Nuevo pago": si se registró y, si sumó un sello de
+/// fidelización, el mensaje para avisarlo.
+typedef NewPaymentResult = ({bool created, String? loyaltyStampMessage});
+
 class NewPaymentPage extends StatefulWidget {
   const NewPaymentPage({
     super.key,
@@ -168,7 +172,7 @@ class _NewPaymentPageState extends State<NewPaymentPage> {
         if (reservation == null) return;
         // El cupón cubrió todo: no queda nada que cobrar.
         if (reservation.isFullyPaid) {
-          context.pop(true);
+          context.pop((created: true, loyaltyStampMessage: null));
           return;
         }
         _onFillReservationBalance(reservation);
@@ -235,7 +239,14 @@ class _NewPaymentPageState extends State<NewPaymentPage> {
           listener: (context, state) {
             switch (state.status) {
               case NewPaymentStatus.success:
-                context.pop(true);
+                final couponName = state.created?.loyaltyStampCoupon;
+                context.pop((
+                  created: true,
+                  loyaltyStampMessage: couponName == null
+                      ? null
+                      : 'Se asignó un sello a ${state.created!.customerName} '
+                            'en la tarjeta «$couponName»',
+                ));
               case NewPaymentStatus.failure:
                 ScaffoldMessenger.of(context)
                   ..hideCurrentSnackBar()

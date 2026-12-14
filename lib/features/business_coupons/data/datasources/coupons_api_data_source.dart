@@ -41,6 +41,7 @@ class CouponsApiDataSource implements CouponRepository {
         null => null,
       },
       'maxRedemptions': draft.maxRedemptions,
+      'minAmount': draft.minAmount,
     };
     final id = draft.id;
     final response = await apiCall(
@@ -167,6 +168,7 @@ class CouponsApiDataSource implements CouponRepository {
     id: json['id'] as String,
     name: json['name'] as String,
     requiredReservations: (json['requiredReservations'] as num).toInt(),
+    minAmount: (json['minAmount'] as num?)?.round(),
     rewardType: json['rewardType'] == 'PERCENT'
         ? CouponRewardType.percent
         : CouponRewardType.freeCourt,

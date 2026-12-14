@@ -10,6 +10,7 @@ import '../../../../core/widgets/app_add_fab.dart';
 import '../../../../core/widgets/app_top_bar.dart';
 import '../../../../core/widgets/sliver_card_grid.dart';
 import '../bloc/payments/payments_bloc.dart';
+import 'new_payment_page.dart' show NewPaymentResult;
 import '../widgets/payment_card.dart';
 import '../widgets/payment_detail_sheet.dart';
 import '../widgets/payments_report_dialog.dart';
@@ -27,12 +28,18 @@ class PaymentsPage extends StatelessWidget {
   Future<void> _openNewPayment(BuildContext context) async {
     final bloc = context.read<PaymentsBloc>();
     final messenger = ScaffoldMessenger.of(context);
-    final created = await context.push<bool>(AppRoutes.businessNewPayment);
-    if (created ?? false) {
+    final result = await context.push<NewPaymentResult>(
+      AppRoutes.businessNewPayment,
+    );
+    if (result?.created ?? false) {
       bloc.add(const PaymentsRequested());
       messenger
         ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text('Pago registrado')));
+        ..showSnackBar(
+          SnackBar(
+            content: Text(result?.loyaltyStampMessage ?? 'Pago registrado'),
+          ),
+        );
     }
   }
 

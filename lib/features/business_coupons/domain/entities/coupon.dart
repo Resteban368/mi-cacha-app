@@ -20,6 +20,7 @@ class Coupon extends Equatable {
     required this.redeemedCount,
     required this.state,
     required this.isActive,
+    this.minAmount,
     this.percent,
     this.imageUrl,
     this.expiresAt,
@@ -29,6 +30,9 @@ class Coupon extends Equatable {
   final String id;
   final String name;
   final int requiredReservations;
+
+  /// `null` = cualquier monto cuenta para sumar un sello.
+  final int? minAmount;
   final CouponRewardType rewardType;
   final int? percent;
   final String rewardDescription;
@@ -53,6 +57,7 @@ class Coupon extends Equatable {
     id,
     name,
     requiredReservations,
+    minAmount,
     rewardType,
     percent,
     rewardDescription,
@@ -71,6 +76,7 @@ typedef CouponDraft = ({
   String? id,
   String name,
   int requiredReservations,
+  int? minAmount,
   CouponRewardType rewardType,
   int? percent,
   String rewardDescription,

@@ -176,6 +176,9 @@ class PaymentsApiDataSource implements PaymentsDataSource {
       registeredByBusiness: first.registeredByBusiness,
       courtAmount: created.fold<int>(0, (sum, p) => sum + p.courtAmount),
       productsAmount: created.fold<int>(0, (sum, p) => sum + p.productsAmount),
+      loyaltyStampCoupon: created
+          .map((p) => p.loyaltyStampCoupon)
+          .firstWhere((v) => v != null, orElse: () => null),
     );
   }
 
@@ -245,6 +248,7 @@ class PaymentsApiDataSource implements PaymentsDataSource {
       registeredByBusiness: json['registeredByBusiness'] as bool? ?? false,
       courtAmount: (json['courtAmount'] as num?)?.round(),
       productsAmount: (json['productsAmount'] as num? ?? 0).round(),
+      loyaltyStampCoupon: json['loyaltyStampCoupon'] as String?,
     );
   }
 }
