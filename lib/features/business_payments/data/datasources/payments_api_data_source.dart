@@ -164,6 +164,7 @@ class PaymentsApiDataSource implements PaymentsDataSource {
     final first = created.first;
     return Payment(
       id: first.id,
+      number: first.number,
       customerName: first.customerName,
       amount: PaymentLine.sum(lines),
       method: first.method,
@@ -222,6 +223,7 @@ class PaymentsApiDataSource implements PaymentsDataSource {
     final reservationStart = json['reservationStart'] as String?;
     return Payment(
       id: json['id'] as String,
+      number: (json['number'] as num?)?.toInt() ?? 0,
       customerName: json['customerName'] as String,
       amount: (json['amount'] as num).toInt(),
       method: PaymentMethod.fromApi('${json['method']}'),

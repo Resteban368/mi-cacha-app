@@ -78,6 +78,15 @@ class PaymentCard extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          if (p.number > 0)
+                            Text(
+                              'Pago #${p.number}',
+                              key: const Key('payment-number'),
+                              style: AppTypography.labelSm.copyWith(
+                                color: AppColors.onSurfaceVariant,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
                           Text(
                             p.customerName,
                             maxLines: 1,

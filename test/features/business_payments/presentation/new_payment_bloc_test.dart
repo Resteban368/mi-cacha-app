@@ -1,5 +1,6 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mi_cancha/core/network/api_exception.dart';
 import 'package:mi_cancha/core/domain/entities/sport.dart';
 import 'package:mi_cancha/features/business_clients/domain/entities/client_filter.dart';
 import 'package:mi_cancha/features/business_clients/domain/entities/client_profile.dart';
@@ -387,6 +388,28 @@ void main() {
         NewPaymentState(
           status: NewPaymentStatus.success,
           created: paymentResult,
+        ),
+      ],
+    );
+
+    blocTest<NewPaymentBloc, NewPaymentState>(
+      'NewPaymentSubmitted guarda el motivo si la API rechaza el pago',
+      setUp: () {
+        when(() => createPayment(any())).thenThrow(
+          const ApiException(
+            ApiErrorKind.conflict,
+            statusCode: 409,
+            message: 'La reserva ya está pagada: no admite más pagos',
+          ),
+        );
+      },
+      build: buildBloc,
+      act: (b) => b.add(const NewPaymentSubmitted(newPayment)),
+      expect: () => [
+        const NewPaymentState(status: NewPaymentStatus.submitting),
+        const NewPaymentState(
+          status: NewPaymentStatus.failure,
+          errorMessage: 'La reserva ya está pagada: no admite más pagos',
         ),
       ],
     );

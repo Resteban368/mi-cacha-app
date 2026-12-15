@@ -17,8 +17,10 @@ void main() {
     String method = 'NEQUI',
     String status = 'PENDING',
     String receivedAt = '2026-10-14T15:00:00.000Z',
+    int number = 7,
   }) => {
     'id': id,
+    'number': number,
     'customerName': 'Camilo Méndez',
     'amount': 60000,
     'method': method,
@@ -58,6 +60,7 @@ void main() {
 
     expect(list.map((p) => p.id), ['nuevo', 'raro', 'viejo']);
     final nuevo = list.first;
+    expect(nuevo.number, 7);
     expect(nuevo.method, PaymentMethod.breB);
     expect(nuevo.status, PaymentStatus.approved);
     expect(nuevo.concept, PaymentConcept.anticipo);

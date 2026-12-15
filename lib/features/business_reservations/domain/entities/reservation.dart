@@ -82,9 +82,13 @@ class ReservationPayment extends Equatable {
     required this.status,
     required this.receivedAt,
     this.reference,
+    this.number = 0,
   });
 
   final String id;
+
+  /// Consecutivo del pago dentro del negocio (Pago #12); 0 si no se conoce.
+  final int number;
   final int amount;
 
   /// `code` del catálogo de métodos de pago.
@@ -97,6 +101,7 @@ class ReservationPayment extends Equatable {
   @override
   List<Object?> get props => [
     id,
+    number,
     amount,
     method,
     concept,

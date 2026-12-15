@@ -251,6 +251,7 @@ class ReservationsApiDataSource implements ReservationsDataSource {
   static ReservationPayment _payment(Map<String, dynamic> json) =>
       ReservationPayment(
         id: json['id'] as String,
+        number: (json['number'] as num?)?.toInt() ?? 0,
         amount: _money(json['amount']),
         method: json['method'] as String? ?? 'EFECTIVO',
         concept: PaymentConcept.fromApi(json['concept'] as String?),

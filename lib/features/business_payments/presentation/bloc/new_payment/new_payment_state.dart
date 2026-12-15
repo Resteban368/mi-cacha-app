@@ -23,9 +23,14 @@ final class NewPaymentState extends Equatable {
     this.couponsStatus = EntitySearchStatus.idle,
     this.earnedCoupons = const [],
     this.couponRefreshStatus = EntitySearchStatus.idle,
+    this.errorMessage,
   });
 
   final NewPaymentStatus status;
+
+  /// Motivo que dio la API al rechazar el pago (p. ej. «La reserva ya está
+  /// pagada»); `null` si fue un fallo genérico.
+  final String? errorMessage;
   final Payment? created;
   final PaymentTargetMode targetMode;
 
@@ -81,6 +86,7 @@ final class NewPaymentState extends Equatable {
     EntitySearchStatus? couponsStatus,
     List<CustomerCoupon>? earnedCoupons,
     EntitySearchStatus? couponRefreshStatus,
+    String? Function()? errorMessage,
   }) {
     return NewPaymentState(
       status: status ?? this.status,
@@ -107,6 +113,7 @@ final class NewPaymentState extends Equatable {
       couponsStatus: couponsStatus ?? this.couponsStatus,
       earnedCoupons: earnedCoupons ?? this.earnedCoupons,
       couponRefreshStatus: couponRefreshStatus ?? this.couponRefreshStatus,
+      errorMessage: errorMessage != null ? errorMessage() : this.errorMessage,
     );
   }
 
@@ -129,5 +136,6 @@ final class NewPaymentState extends Equatable {
     couponsStatus,
     earnedCoupons,
     couponRefreshStatus,
+    errorMessage,
   ];
 }

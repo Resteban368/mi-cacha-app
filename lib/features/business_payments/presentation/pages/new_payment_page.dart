@@ -253,7 +253,8 @@ class _NewPaymentPageState extends State<NewPaymentPage> {
                   ..showSnackBar(
                     SnackBar(
                       content: Text(
-                        'No pudimos registrar el pago. Intenta de nuevo.',
+                        state.errorMessage ??
+                            'No pudimos registrar el pago. Intenta de nuevo.',
                       ),
                       backgroundColor: AppColors.statusDue,
                     ),

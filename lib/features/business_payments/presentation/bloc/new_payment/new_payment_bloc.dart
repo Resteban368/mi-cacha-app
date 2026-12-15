@@ -2,6 +2,7 @@ import 'package:bloc_concurrency/bloc_concurrency.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../../core/network/api_exception.dart';
 import '../../../../business_clients/domain/entities/client_filter.dart';
 import '../../../../business_clients/domain/entities/client_profile.dart';
 import '../../../../business_clients/domain/entities/customer_query.dart';
@@ -418,7 +419,12 @@ class NewPaymentBloc extends Bloc<NewPaymentEvent, NewPaymentState> {
     NewPaymentSubmitted event,
     Emitter<NewPaymentState> emit,
   ) async {
-    emit(state.copyWith(status: NewPaymentStatus.submitting));
+    emit(
+      state.copyWith(
+        status: NewPaymentStatus.submitting,
+        errorMessage: () => null,
+      ),
+    );
     try {
       final created = await _createPayment(event.payment);
       emit(
@@ -427,8 +433,21 @@ class NewPaymentBloc extends Bloc<NewPaymentEvent, NewPaymentState> {
           created: () => created,
         ),
       );
-    } catch (_) {
-      emit(state.copyWith(status: NewPaymentStatus.failure));
+    } catch (error) {
+      // Si la API dice por qué no (reserva ya pagada, monto mayor al saldo),
+      // se muestra tal cual.
+      final reason =
+          error is ApiException &&
+              (error.kind == ApiErrorKind.conflict ||
+                  error.kind == ApiErrorKind.badRequest)
+          ? error.message
+          : null;
+      emit(
+        state.copyWith(
+          status: NewPaymentStatus.failure,
+          errorMessage: () => reason,
+        ),
+      );
     }
   }
 }

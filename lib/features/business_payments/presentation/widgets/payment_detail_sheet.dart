@@ -30,6 +30,7 @@ class _PaymentDetail extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = payment;
     final rows = <(String, String)>[
+      if (p.number > 0) ('Pago', '#${p.number}'),
       ('Cliente', p.customerName),
       if (p.couponDetail case final coupon?)
         ('Cupón', coupon)

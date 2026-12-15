@@ -93,6 +93,7 @@ class Payment extends Equatable {
     required this.concept,
     required this.receivedAt,
     required this.status,
+    this.number = 0,
     this.courtName,
     this.reservationStart,
     this.reference,
@@ -107,6 +108,9 @@ class Payment extends Equatable {
   }) : courtAmount = courtAmount ?? amount - productsAmount;
 
   final String id;
+
+  /// Consecutivo del pago dentro del negocio (Pago #12); 0 si no se conoce.
+  final int number;
   final String customerName;
 
   /// Valor en pesos colombianos (COP), sin decimales.
@@ -178,6 +182,7 @@ class Payment extends Equatable {
   @override
   List<Object?> get props => [
     id,
+    number,
     customerName,
     amount,
     method,

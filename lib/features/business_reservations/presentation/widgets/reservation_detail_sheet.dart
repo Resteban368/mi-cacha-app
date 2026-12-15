@@ -1550,6 +1550,7 @@ class _PaymentTile extends StatelessWidget {
                 ),
                 Text(
                   [
+                    if (p.number > 0) 'Pago #${p.number}',
                     if (p.reference case final ref?) 'Ref. $ref',
                     if (p.status != null) p.status!.label,
                   ].join(' · '),
