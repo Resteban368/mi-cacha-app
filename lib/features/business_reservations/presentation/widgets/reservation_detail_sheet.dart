@@ -699,61 +699,62 @@ class _ScheduleHeroCard extends StatelessWidget {
                   ],
                 ),
               ),
-              if (r.tag != null || r.isRecurring)
-                Wrap(
-                  spacing: 6,
-                  children: [
-                    if (r.isRecurring)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.infoTint,
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.repeat_rounded,
-                              size: 12,
-                              color: AppColors.infoInk,
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              'Recurrente',
-                              style: AppTypography.labelSm.copyWith(
-                                color: AppColors.infoInk,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 11,
-                              ),
-                            ),
-                          ],
-                        ),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  _SourceChip(source: r.source),
+                  if (r.isRecurring)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
                       ),
-                    if (r.tag case final tag?)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.brandTealLight,
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          tag,
-                          style: AppTypography.labelSm.copyWith(
-                            color: AppColors.brandTealDeep,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 11,
+                      decoration: BoxDecoration(
+                        color: AppColors.infoTint,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.repeat_rounded,
+                            size: 12,
+                            color: AppColors.infoInk,
                           ),
+                          const SizedBox(width: 4),
+                          Text(
+                            'Recurrente',
+                            style: AppTypography.labelSm.copyWith(
+                              color: AppColors.infoInk,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  if (r.tag case final tag?)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.brandTealLight,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        tag,
+                        style: AppTypography.labelSm.copyWith(
+                          color: AppColors.brandTealDeep,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 11,
                         ),
                       ),
-                  ],
-                ),
+                    ),
+                ],
+              ),
             ],
           ),
 
@@ -1771,6 +1772,46 @@ class _CancelDialogState extends State<_CancelDialog> {
           child: const Text('Cancelar reserva'),
         ),
       ],
+    );
+  }
+}
+
+/// Quién hizo la reserva: el negocio o el jugador desde el link de reservas.
+class _SourceChip extends StatelessWidget {
+  const _SourceChip({required this.source});
+
+  final ReservationSource source;
+
+  @override
+  Widget build(BuildContext context) {
+    final byPlayer = source == ReservationSource.web;
+    final color = byPlayer ? AppColors.emerald800 : AppColors.slate600;
+    return Container(
+      key: const Key('reservation-source-chip'),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: byPlayer ? AppColors.emerald100 : AppColors.slate100,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            byPlayer ? Icons.person_rounded : Icons.storefront_rounded,
+            size: 12,
+            color: color,
+          ),
+          const SizedBox(width: 4),
+          Text(
+            'Reservó: ${source.label}',
+            style: AppTypography.labelSm.copyWith(
+              color: color,
+              fontWeight: FontWeight.w700,
+              fontSize: 11,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

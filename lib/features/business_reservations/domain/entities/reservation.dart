@@ -5,6 +5,24 @@ import '../../../business_payments/domain/entities/payment.dart';
 import '../../../business_sales/domain/entities/sale.dart';
 import 'customer.dart';
 
+/// Quién hizo la reserva (fijo en la plataforma).
+enum ReservationSource {
+  /// La hizo el negocio (o el super admin) desde su app.
+  business('BUSINESS', 'Negocio'),
+
+  /// La hizo el jugador desde el link de reservas.
+  web('WEB', 'Jugador');
+
+  const ReservationSource(this.apiCode, this.label);
+
+  final String apiCode;
+  final String label;
+
+  /// Las reservas anteriores al campo cuentan como del negocio.
+  static ReservationSource fromApi(String? code) =>
+      values.firstWhere((s) => s.apiCode == code, orElse: () => business);
+}
+
 /// Estado administrativo de la reserva (fijo en la plataforma).
 enum ReservationStatus {
   confirmed('CONFIRMED'),
@@ -182,6 +200,7 @@ class Reservation extends Equatable {
     this.contactNote,
     this.tag,
     this.isRecurring = false,
+    this.source = ReservationSource.business,
     this.courtId,
     this.customer,
     int? subtotal,
@@ -216,6 +235,9 @@ class Reservation extends Equatable {
   /// Etiqueta destacada (sede, "Jueves recurrentes", ...).
   final String? tag;
   final bool isRecurring;
+
+  /// Quién la hizo: el negocio o el jugador.
+  final ReservationSource source;
 
   /// Valores en pesos colombianos (COP), sin decimales.
   final int totalPrice;
@@ -305,6 +327,7 @@ class Reservation extends Equatable {
     contactNote,
     tag,
     isRecurring,
+    source,
     totalPrice,
     amountPaid,
     status,

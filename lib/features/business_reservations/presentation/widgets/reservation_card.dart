@@ -254,6 +254,19 @@ class _ContactLine extends StatelessWidget {
                 ? r.phone
                 : '${r.phone} (${r.contactNote})',
           ),
+          TextSpan(
+            text: ' · ',
+            style: TextStyle(color: AppColors.outlineVariant),
+          ),
+          TextSpan(
+            text: 'Reservó: ${r.source.label}',
+            style: r.source == ReservationSource.web
+                ? base.copyWith(
+                    color: AppColors.emerald600,
+                    fontWeight: FontWeight.w700,
+                  )
+                : base,
+          ),
           if (r.tag != null) ...[
             TextSpan(
               text: ' · ',

@@ -277,6 +277,7 @@ class ReservationsApiDataSource implements ReservationsDataSource {
     contactNote: json['contactNote'] as String?,
     tag: json['tag'] as String?,
     isRecurring: json['isRecurring'] as bool? ?? false,
+    source: ReservationSource.fromApi(json['source'] as String?),
     subtotal: json.containsKey('subtotal') ? _money(json['subtotal']) : null,
     discount: _money(json['discount']),
     totalPrice: _money(json['totalPrice']),
