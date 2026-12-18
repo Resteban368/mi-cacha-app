@@ -35,6 +35,13 @@ abstract final class AppRoutes {
   static const businessInventory = '/negocio/inventario';
   static const businessInventoryValuation = '/negocio/inventario/valoracion';
   static const businessInventoryVariation = '/negocio/inventario/variacion';
+  static const businessStockCounts = '/negocio/inventario/conteos';
+  static const businessStockCount = '/negocio/inventario/conteos/:id';
+  static const businessPurchaseOrders = '/negocio/inventario/ordenes';
+  static const businessPurchaseOrderNew = '/negocio/inventario/ordenes/nueva';
+  static const businessPurchaseOrder = '/negocio/inventario/ordenes/:id';
+  static const businessPurchaseOrderEdit =
+      '/negocio/inventario/ordenes/:id/editar';
   static const businessEmployees = '/negocio/ventas/cajeros';
 
   /// Cajas y cajeros en un solo lugar (`?tab=cajeros` abre los cajeros).

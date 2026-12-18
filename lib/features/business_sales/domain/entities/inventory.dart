@@ -42,6 +42,30 @@ enum StockMovementType {
       values.firstWhere((t) => t.apiCode == code, orElse: () => ajuste);
 }
 
+/// Motivo de un ajuste de stock (fijo en la plataforma).
+enum StockAdjustmentReason {
+  conteo('CONTEO', 'Conteo físico'),
+  rotura('ROTURA', 'Rotura o daño'),
+  vencido('VENCIDO', 'Vencido'),
+  robo('ROBO', 'Robo o pérdida'),
+  consumoInterno('CONSUMO_INTERNO', 'Consumo interno'),
+  cortesia('CORTESIA', 'Cortesía'),
+  otro('OTRO', 'Otro');
+
+  const StockAdjustmentReason(this.apiCode, this.label);
+
+  final String apiCode;
+  final String label;
+
+  /// `null` en los ajustes anteriores a que existieran los motivos.
+  static StockAdjustmentReason? fromApi(String? code) {
+    for (final reason in values) {
+      if (reason.apiCode == code) return reason;
+    }
+    return null;
+  }
+}
+
 /// Un cambio de stock de un producto.
 class StockMovement extends Equatable {
   const StockMovement({
@@ -52,6 +76,7 @@ class StockMovement extends Equatable {
     required this.quantity,
     required this.stockAfter,
     required this.createdAt,
+    this.reason,
     this.unitCost,
     this.supplierName,
     this.note,
@@ -62,6 +87,9 @@ class StockMovement extends Equatable {
   final String productId;
   final String productName;
   final StockMovementType type;
+
+  /// Motivo del ajuste (solo en ajustes; `null` en los antiguos).
+  final StockAdjustmentReason? reason;
 
   /// Cantidad que entra (+) o sale (−).
   final double quantity;
@@ -78,6 +106,7 @@ class StockMovement extends Equatable {
     productId,
     productName,
     type,
+    reason,
     quantity,
     stockAfter,
     unitCost,

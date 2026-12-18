@@ -75,6 +75,8 @@ StockMovement _movement(double quantity, double after) => StockMovement(
 );
 
 void main() {
+  setUpAll(() => registerFallbackValue(StockAdjustmentReason.conteo));
+
   group('Product', () {
     test('stock bajo y agotado solo con control de stock', () {
       expect(_water.isLow, isFalse);
@@ -252,7 +254,12 @@ void main() {
         'Escribe qué cantidad entra.',
       );
       expect(
-        await cubit.adjust((productId: 'p-agua', stock: 5, reason: ' ')),
+        await cubit.adjust((
+          productId: 'p-agua',
+          stock: 5,
+          reason: ' ',
+          reasonType: null,
+        )),
         'Escribe el motivo del ajuste.',
       );
       verifyNever(() => repository.overview());
@@ -260,8 +267,12 @@ void main() {
 
     test('muestra el mensaje de la API en un conflicto', () async {
       when(
-        () =>
-            repository.adjust(productId: 'p-agua', stock: 30, reason: 'Conteo'),
+        () => repository.adjust(
+          productId: 'p-agua',
+          stock: 30,
+          reason: 'Conteo',
+          reasonType: StockAdjustmentReason.conteo,
+        ),
       ).thenThrow(
         const ApiException(
           ApiErrorKind.conflict,
@@ -270,7 +281,12 @@ void main() {
       );
       final cubit = build();
       expect(
-        await cubit.adjust((productId: 'p-agua', stock: 30, reason: 'Conteo')),
+        await cubit.adjust((
+          productId: 'p-agua',
+          stock: 30,
+          reason: 'Conteo',
+          reasonType: null,
+        )),
         'El stock ya está en ese valor',
       );
     });
@@ -418,6 +434,85 @@ void main() {
         findsOne,
       );
       verifyNever(() => repository.overview());
+    });
+
+    testWidgets(
+      'el ajuste manda el motivo elegido; sin detalle usa su nombre',
+      (tester) async {
+        when(
+          () => repository.adjust(
+            productId: any(named: 'productId'),
+            stock: any(named: 'stock'),
+            reason: any(named: 'reason'),
+            reasonType: any(named: 'reasonType'),
+          ),
+        ).thenAnswer((_) async => _movement(-2, 28));
+        await pump(tester);
+
+        await tester.tap(find.byKey(const Key('inventory-quick-adjust')));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.descendant(of: find.byType(Dialog), matching: find.text('Agua')),
+        );
+        await tester.pumpAndSettle();
+
+        // Sin motivo elegido y sin cambio no se puede guardar.
+        FilledButton save() =>
+            tester.widget<FilledButton>(find.byKey(const Key('adjust-save')));
+        expect(save().onPressed, isNull);
+
+        await tester.enterText(find.byKey(const Key('adjust-stock')), '28');
+        await tester.tap(find.byKey(const Key('adjust-reason-VENCIDO')));
+        await tester.pump();
+        expect(save().onPressed, isNotNull);
+        await tester.tap(find.byKey(const Key('adjust-save')));
+        await tester.pumpAndSettle();
+
+        verify(
+          () => repository.adjust(
+            productId: 'p-agua',
+            stock: 28,
+            reason: 'Vencido',
+            reasonType: StockAdjustmentReason.vencido,
+          ),
+        ).called(1);
+      },
+    );
+
+    testWidgets('el detalle escrito se guarda junto al motivo', (tester) async {
+      when(
+        () => repository.adjust(
+          productId: any(named: 'productId'),
+          stock: any(named: 'stock'),
+          reason: any(named: 'reason'),
+          reasonType: any(named: 'reasonType'),
+        ),
+      ).thenAnswer((_) async => _movement(-2, 28));
+      await pump(tester);
+
+      await tester.tap(find.byKey(const Key('inventory-quick-adjust')));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(of: find.byType(Dialog), matching: find.text('Agua')),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('adjust-stock')), '28');
+      await tester.tap(find.byKey(const Key('adjust-reason-ROTURA')));
+      await tester.enterText(
+        find.byKey(const Key('adjust-reason')),
+        'Se cayó la caja',
+      );
+      await tester.tap(find.byKey(const Key('adjust-save')));
+      await tester.pumpAndSettle();
+
+      verify(
+        () => repository.adjust(
+          productId: 'p-agua',
+          stock: 28,
+          reason: 'Se cayó la caja',
+          reasonType: StockAdjustmentReason.rotura,
+        ),
+      ).called(1);
     });
 
     testWidgets('indicadores, estados y filtro de agotados', (tester) async {

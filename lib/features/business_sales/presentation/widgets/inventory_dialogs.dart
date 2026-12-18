@@ -759,15 +759,9 @@ class _AdjustDialogState extends State<_AdjustDialog> {
         : '',
   );
   final _reason = TextEditingController();
+  StockAdjustmentReason _type = StockAdjustmentReason.conteo;
   bool _saving = false;
   String? _error;
-
-  static const _suggestions = [
-    'Conteo físico',
-    'Producto vencido',
-    'Producto dañado',
-    'Consumo interno',
-  ];
 
   @override
   void dispose() {
@@ -785,7 +779,9 @@ class _AdjustDialogState extends State<_AdjustDialog> {
     final error = await context.read<InventoryCubit>().adjust((
       productId: widget.product.id,
       stock: AppFormatters.parseQty(_stock.text) ?? 0,
-      reason: _reason.text,
+      // El detalle es opcional: sin él se guarda el nombre del motivo.
+      reason: _reason.text.trim().length < 2 ? _type.label : _reason.text,
+      reasonType: _type,
     ));
     if (!mounted) return;
     if (error == null) {
@@ -831,24 +827,32 @@ class _AdjustDialogState extends State<_AdjustDialog> {
               },
               onChanged: (_) => setState(() {}),
             ),
+            const SizedBox(height: 12),
+            Text('Motivo', style: AppTypography.labelLg),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final reason in StockAdjustmentReason.values)
+                  ChoiceChip(
+                    key: Key('adjust-reason-${reason.apiCode}'),
+                    label: Text(reason.label),
+                    selected: _type == reason,
+                    onSelected: _saving
+                        ? null
+                        : (_) => setState(() => _type = reason),
+                  ),
+              ],
+            ),
             const SizedBox(height: 8),
             TextField(
               key: const Key('adjust-reason'),
               controller: _reason,
               maxLength: 200,
-              onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(labelText: 'Motivo'),
-            ),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final text in _suggestions)
-                  ActionChip(
-                    label: Text(text),
-                    onPressed: () => setState(() => _reason.text = text),
-                  ),
-              ],
+              decoration: const InputDecoration(
+                labelText: 'Detalle (opcional)',
+              ),
             ),
             if (_error case final error?) _ErrorText(error),
           ],
@@ -861,13 +865,7 @@ class _AdjustDialogState extends State<_AdjustDialog> {
         ),
         FilledButton(
           key: const Key('adjust-save'),
-          onPressed:
-              _saving ||
-                  counted == null ||
-                  delta == 0 ||
-                  _reason.text.trim().length < 2
-              ? null
-              : _submit,
+          onPressed: _saving || counted == null || delta == 0 ? null : _submit,
           child: Text(_saving ? 'Guardando…' : 'Guardar ajuste'),
         ),
       ],
@@ -1127,6 +1125,7 @@ class _MovementTile extends StatelessWidget {
       AppFormatters.shortDate(m.createdAt),
       AppFormatters.time(m.createdAt),
       if (m.unitCost case final cost?) '${AppFormatters.cop(cost)} c/u',
+      ?m.reason?.label,
       ?m.supplierName,
       ?m.note,
       ?m.createdByName,

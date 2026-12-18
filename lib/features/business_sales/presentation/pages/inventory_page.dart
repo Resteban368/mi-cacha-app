@@ -409,6 +409,20 @@ class _HeroPitchBanner extends StatelessWidget {
                           label: 'Variación',
                         ),
                         _GlassHeroButton(
+                          key: const Key('open-stock-counts'),
+                          onPressed: () =>
+                              context.go(AppRoutes.businessStockCounts),
+                          icon: Icons.fact_check_outlined,
+                          label: 'Conteo físico',
+                        ),
+                        _GlassHeroButton(
+                          key: const Key('open-purchase-orders'),
+                          onPressed: () =>
+                              context.go(AppRoutes.businessPurchaseOrders),
+                          icon: Icons.local_shipping_rounded,
+                          label: 'Órdenes de compra',
+                        ),
+                        _GlassHeroButton(
                           key: const Key('inventory-report'),
                           onPressed: () => showInventoryReportDialog(context),
                           icon: Icons.download_rounded,

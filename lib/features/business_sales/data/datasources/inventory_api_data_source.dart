@@ -62,11 +62,17 @@ class InventoryApiDataSource implements InventoryRepository {
     required String productId,
     required double stock,
     required String reason,
+    required StockAdjustmentReason reasonType,
   }) async {
     final response = await apiCall(
       () => _dio.post<Map<String, dynamic>>(
         '$_path/adjustments',
-        data: {'productId': productId, 'stock': stock, 'reason': reason.trim()},
+        data: {
+          'productId': productId,
+          'stock': stock,
+          'reason': reason.trim(),
+          'reasonType': reasonType.apiCode,
+        },
       ),
     );
     return movementFromJson(response.data!);
@@ -318,6 +324,7 @@ class InventoryApiDataSource implements InventoryRepository {
         productId: json['productId'] as String? ?? '',
         productName: json['productName'] as String? ?? '',
         type: StockMovementType.fromApi(json['type'] as String?),
+        reason: StockAdjustmentReason.fromApi(json['reason'] as String?),
         quantity: _qty(json['quantity']),
         stockAfter: _qty(json['stockAfter']),
         unitCost: (json['unitCost'] as num?)?.round(),

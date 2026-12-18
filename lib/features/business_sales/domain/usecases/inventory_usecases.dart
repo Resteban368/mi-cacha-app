@@ -50,7 +50,14 @@ class AddStockEntry implements UseCase<StockMovement, StockEntryParams> {
   }
 }
 
-typedef StockAdjustParams = ({String productId, double stock, String reason});
+typedef StockAdjustParams = ({
+  String productId,
+  double stock,
+  String reason,
+
+  /// `null` se toma como conteo físico.
+  StockAdjustmentReason? reasonType,
+});
 
 /// Ajuste por conteo físico.
 class AdjustStock implements UseCase<StockMovement, StockAdjustParams> {
@@ -70,6 +77,7 @@ class AdjustStock implements UseCase<StockMovement, StockAdjustParams> {
       productId: params.productId,
       stock: params.stock,
       reason: params.reason,
+      reasonType: params.reasonType ?? StockAdjustmentReason.conteo,
     );
   }
 }

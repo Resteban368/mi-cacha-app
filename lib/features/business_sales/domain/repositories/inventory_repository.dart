@@ -15,11 +15,13 @@ abstract interface class InventoryRepository {
     String? note,
   });
 
-  /// Ajuste por conteo físico: deja el stock en [stock].
+  /// Ajuste de un producto: deja el stock en [stock], con su [reasonType]
+  /// (conteo, rotura, vencido…) y el detalle en [reason].
   Future<StockMovement> adjust({
     required String productId,
     required double stock,
     required String reason,
+    required StockAdjustmentReason reasonType,
   });
 
   /// Activa o no el control de stock de un producto y su mínimo de alerta.

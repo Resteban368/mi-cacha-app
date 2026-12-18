@@ -42,6 +42,13 @@ import '../../features/business_sales/presentation/bloc/cash_registers_cubit.dar
 import '../../features/business_sales/presentation/bloc/employees_cubit.dart';
 import '../../features/business_sales/presentation/bloc/inventory_reports_cubit.dart';
 import '../../features/business_sales/presentation/pages/cash_registers_admin_page.dart';
+import '../../features/business_sales/presentation/bloc/purchase_orders_cubit.dart';
+import '../../features/business_sales/presentation/bloc/stock_counts_cubit.dart';
+import '../../features/business_sales/presentation/pages/purchase_order_form_page.dart';
+import '../../features/business_sales/presentation/pages/purchase_order_page.dart';
+import '../../features/business_sales/presentation/pages/purchase_orders_page.dart';
+import '../../features/business_sales/presentation/pages/stock_count_page.dart';
+import '../../features/business_sales/presentation/pages/stock_counts_page.dart';
 import '../../features/business_sales/presentation/pages/inventory_valuation_page.dart';
 import '../../features/business_sales/presentation/pages/inventory_variation_page.dart';
 import '../../features/business_sales/presentation/bloc/products_cubit.dart';
@@ -408,6 +415,83 @@ GoRouter _buildRouter(
               child: const InventoryVariationPage(),
             ),
           ),
+        ),
+        GoRoute(
+          path: AppRoutes.businessStockCounts,
+          pageBuilder: (_, state) => NoTransitionPage(
+            key: state.pageKey,
+            child: BlocProvider(
+              create: (_) => sl<StockCountsCubit>()..load(),
+              child: const StockCountsPage(),
+            ),
+          ),
+        ),
+        GoRoute(
+          path: AppRoutes.businessStockCount,
+          pageBuilder: (_, state) => NoTransitionPage(
+            key: state.pageKey,
+            child: BlocProvider(
+              create: (_) =>
+                  sl<StockCountCubit>()..load(state.pathParameters['id']!),
+              child: const StockCountPage(),
+            ),
+          ),
+        ),
+        GoRoute(
+          path: AppRoutes.businessPurchaseOrders,
+          pageBuilder: (_, state) => NoTransitionPage(
+            key: state.pageKey,
+            child: BlocProvider(
+              create: (_) => sl<PurchaseOrdersCubit>()..load(),
+              child: const PurchaseOrdersPage(),
+            ),
+          ),
+        ),
+        // "nueva" va antes que ":id" para que no se tome como un id.
+        GoRoute(
+          path: AppRoutes.businessPurchaseOrderNew,
+          pageBuilder: (_, state) => NoTransitionPage(
+            key: state.pageKey,
+            child: BlocProvider(
+              create: (_) => sl<PurchaseOrderFormCubit>()
+                ..startNew(
+                  fromSuggestions:
+                      state.uri.queryParameters['sugeridas'] == '1',
+                ),
+              child: const PurchaseOrderFormPage(
+                backTo: AppRoutes.businessPurchaseOrders,
+              ),
+            ),
+          ),
+        ),
+        GoRoute(
+          path: AppRoutes.businessPurchaseOrder,
+          pageBuilder: (_, state) => NoTransitionPage(
+            key: state.pageKey,
+            child: BlocProvider(
+              create: (_) =>
+                  sl<PurchaseOrderCubit>()..load(state.pathParameters['id']!),
+              child: const PurchaseOrderPage(),
+            ),
+          ),
+        ),
+        GoRoute(
+          path: AppRoutes.businessPurchaseOrderEdit,
+          pageBuilder: (_, state) {
+            final id = state.pathParameters['id']!;
+            return NoTransitionPage(
+              key: state.pageKey,
+              child: BlocProvider(
+                create: (_) => sl<PurchaseOrderFormCubit>()..startEditing(id),
+                child: PurchaseOrderFormPage(
+                  backTo: AppRoutes.businessPurchaseOrder.replaceFirst(
+                    ':id',
+                    id,
+                  ),
+                ),
+              ),
+            );
+          },
         ),
         GoRoute(
           path: AppRoutes.businessRegistersAdmin,

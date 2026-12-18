@@ -74,6 +74,14 @@ import '../../features/business_sales/domain/usecases/cash_limit_usecases.dart';
 import '../../features/business_sales/presentation/bloc/cash_limit_cubit.dart';
 import '../../features/business_sales/data/datasources/inventory_api_data_source.dart';
 import '../../features/business_sales/domain/repositories/inventory_repository.dart';
+import '../../features/business_sales/data/datasources/purchase_order_api_data_source.dart';
+import '../../features/business_sales/data/datasources/stock_count_api_data_source.dart';
+import '../../features/business_sales/domain/repositories/purchase_order_repository.dart';
+import '../../features/business_sales/domain/repositories/stock_count_repository.dart';
+import '../../features/business_sales/domain/usecases/purchase_order_usecases.dart';
+import '../../features/business_sales/domain/usecases/stock_count_usecases.dart';
+import '../../features/business_sales/presentation/bloc/purchase_orders_cubit.dart';
+import '../../features/business_sales/presentation/bloc/stock_counts_cubit.dart';
 import '../../features/business_sales/domain/usecases/inventory_usecases.dart';
 import '../../features/business_sales/presentation/bloc/inventory_cubit.dart';
 import '../../features/business_sales/data/datasources/cash_api_data_source.dart';
@@ -375,6 +383,52 @@ void _initBusinessSales() {
     )
     ..registerFactory(() => InventoryValuationCubit(getValuation: sl()))
     ..registerFactory(() => InventoryVariationCubit(getVariation: sl()))
+    ..registerLazySingleton<StockCountRepository>(
+      () => StockCountApiDataSource(sl()),
+    )
+    ..registerLazySingleton(() => GetStockCounts(sl()))
+    ..registerLazySingleton(() => GetStockCount(sl()))
+    ..registerLazySingleton(() => StartStockCount(sl()))
+    ..registerLazySingleton(() => SaveStockCount(sl()))
+    ..registerLazySingleton(() => ApproveStockCount(sl()))
+    ..registerLazySingleton(() => CancelStockCount(sl()))
+    ..registerFactory(() => StockCountsCubit(getCounts: sl(), startCount: sl()))
+    ..registerFactory(
+      () => StockCountCubit(
+        getCount: sl(),
+        saveCount: sl(),
+        approveCount: sl(),
+        cancelCount: sl(),
+      ),
+    )
+    ..registerLazySingleton<PurchaseOrderRepository>(
+      () => PurchaseOrderApiDataSource(sl()),
+    )
+    ..registerLazySingleton(() => GetPurchaseOrders(sl()))
+    ..registerLazySingleton(() => GetPurchaseOrder(sl()))
+    ..registerLazySingleton(() => GetPurchaseSuggestions(sl()))
+    ..registerLazySingleton(() => SavePurchaseOrder(sl()))
+    ..registerLazySingleton(() => ReceivePurchaseOrder(sl()))
+    ..registerLazySingleton(() => CancelPurchaseOrder(sl()))
+    ..registerFactory(
+      () => PurchaseOrdersCubit(getOrders: sl(), getSuggestions: sl()),
+    )
+    ..registerFactory(
+      () => PurchaseOrderCubit(
+        getOrder: sl(),
+        receiveOrder: sl(),
+        cancelOrder: sl(),
+      ),
+    )
+    ..registerFactory(
+      () => PurchaseOrderFormCubit(
+        getInventory: sl(),
+        getSuppliers: sl(),
+        getOrder: sl(),
+        getSuggestions: sl(),
+        saveOrder: sl(),
+      ),
+    )
     ..registerLazySingleton<EmployeesRepository>(
       () => EmployeesApiDataSource(sl()),
     )
