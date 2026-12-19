@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 
 import '../../../../core/network/api_exception.dart';
@@ -207,6 +209,24 @@ class CashApiDataSource implements CashRepository {
           sessionFromJson(item as Map<String, dynamic>),
       ],
       total: (json['total'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  @override
+  Future<CashReportFile> downloadReport(List<String> sessionIds) async {
+    final response = await apiCall(
+      () => _dio.get<List<int>>(
+        '$_path/report',
+        queryParameters: {'ids': sessionIds.join(',')},
+        options: Options(responseType: ResponseType.bytes),
+      ),
+    );
+    final disposition = response.headers.value('content-disposition') ?? '';
+    return (
+      name:
+          RegExp(r'filename="?([^";]+)"?').firstMatch(disposition)?[1] ??
+          'cierres-de-caja.pdf',
+      bytes: Uint8List.fromList(response.data ?? const []),
     );
   }
 

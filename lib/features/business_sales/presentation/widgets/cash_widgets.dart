@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../../../core/session/write_access.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -1021,6 +1022,27 @@ Future<void> showCashHistory(BuildContext context) {
         hasMore: page * CashCubit.historyPageSize < result.total,
       );
     },
+    onReport: (ids) async {
+      final result = await cubit.report(ids);
+      final file = result.file;
+      if (file == null) {
+        return result.error ?? 'No se pudo generar el informe.';
+      }
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [
+            XFile.fromData(
+              file.bytes,
+              mimeType: 'application/pdf',
+              name: file.name,
+            ),
+          ],
+          fileNameOverrides: [file.name],
+          title: file.name,
+        ),
+      );
+      return null;
+    },
   );
 }
 
@@ -1032,16 +1054,26 @@ Future<void> showCashHistoryDialog(
   BuildContext context, {
   required Future<CashHistoryPage> Function(int page) loadPage,
   String title = 'Historial de cierres',
+  Future<String?> Function(List<String> sessionIds)? onReport,
 }) => showDialog<void>(
   context: context,
-  builder: (_) => _CashHistoryDialog(loadPage: loadPage, title: title),
+  builder: (_) =>
+      _CashHistoryDialog(loadPage: loadPage, title: title, onReport: onReport),
 );
 
 class _CashHistoryDialog extends StatefulWidget {
-  const _CashHistoryDialog({required this.loadPage, required this.title});
+  const _CashHistoryDialog({
+    required this.loadPage,
+    required this.title,
+    this.onReport,
+  });
 
   final Future<CashHistoryPage> Function(int page) loadPage;
   final String title;
+
+  /// Genera y entrega el informe de los cierres marcados; devuelve un mensaje
+  /// de error o `null` si salió bien. Sin él, el historial no deja marcar.
+  final Future<String?> Function(List<String> sessionIds)? onReport;
 
   @override
   State<_CashHistoryDialog> createState() => _CashHistoryDialogState();
@@ -1053,11 +1085,48 @@ class _CashHistoryDialogState extends State<_CashHistoryDialog> {
   int _page = 0;
   bool _loading = false;
   bool _failed = false;
+  final _selected = <String>{};
+  bool _reporting = false;
+  String? _reportError;
 
   @override
   void initState() {
     super.initState();
     _next();
+  }
+
+  void _toggle(String id, bool on) => setState(() {
+    on ? _selected.add(id) : _selected.remove(id);
+    _reportError = null;
+  });
+
+  void _toggleAll() => setState(() {
+    if (_selected.length == _items.length) {
+      _selected.clear();
+    } else {
+      _selected.addAll(_items.map((s) => s.id));
+    }
+    _reportError = null;
+  });
+
+  Future<void> _report() async {
+    final onReport = widget.onReport;
+    if (onReport == null || _selected.isEmpty || _reporting) return;
+    setState(() {
+      _reporting = true;
+      _reportError = null;
+    });
+    String? error;
+    try {
+      error = await onReport(_selected.toList());
+    } catch (_) {
+      error = 'No se pudo generar el informe. Intenta de nuevo.';
+    }
+    if (!mounted) return;
+    setState(() {
+      _reporting = false;
+      _reportError = error;
+    });
   }
 
   Future<void> _next() async {
@@ -1082,6 +1151,74 @@ class _CashHistoryDialogState extends State<_CashHistoryDialog> {
         _failed = true;
       });
     }
+  }
+
+  /// Barra inferior: marcar todos y generar el informe de lo marcado.
+  Widget _reportBar() {
+    final count = _selected.length;
+    final label = switch (count) {
+      0 => 'Generar informe',
+      1 => 'Informe del cierre',
+      _ => 'Informe de $count cierres',
+    };
+    final hint =
+        _reportError ??
+        switch (count) {
+          0 =>
+            'Marca un cierre para el informe detallado del día, o varios '
+                'para el resumen.',
+          1 => 'Incluye todo lo que se procesó ese día.',
+          _ => 'Resumen de cada cierre con sus totales.',
+        };
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceContainerLowest,
+        border: Border(top: BorderSide(color: AppColors.slate200)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            hint,
+            key: const Key('report-hint'),
+            style: AppTypography.bodySm.copyWith(
+              color: _reportError == null
+                  ? AppColors.slate500
+                  : AppColors.error,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              TextButton(
+                key: const Key('report-select-all'),
+                onPressed: _reporting ? null : _toggleAll,
+                child: Text(
+                  _selected.length == _items.length && _items.isNotEmpty
+                      ? 'Quitar todos'
+                      : 'Marcar todos',
+                ),
+              ),
+              const Spacer(),
+              FilledButton.icon(
+                key: const Key('report-generate'),
+                onPressed: count == 0 || _reporting ? null : _report,
+                icon: _reporting
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.picture_as_pdf_rounded, size: 18),
+                label: Text(_reporting ? 'Generando…' : label),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -1152,10 +1289,20 @@ class _CashHistoryDialogState extends State<_CashHistoryDialog> {
                             ),
                           );
                         }
-                        return _ClosedSessionTile(session: _items[i]);
+                        final session = _items[i];
+                        return _ClosedSessionTile(
+                          session: session,
+                          selected: widget.onReport == null
+                              ? null
+                              : _selected.contains(session.id),
+                          onSelected: widget.onReport == null
+                              ? null
+                              : (on) => _toggle(session.id, on),
+                        );
                       },
                     ),
             ),
+            if (widget.onReport != null && _items.isNotEmpty) _reportBar(),
           ],
         ),
       ),
@@ -1164,9 +1311,17 @@ class _CashHistoryDialogState extends State<_CashHistoryDialog> {
 }
 
 class _ClosedSessionTile extends StatelessWidget {
-  const _ClosedSessionTile({required this.session});
+  const _ClosedSessionTile({
+    required this.session,
+    this.selected,
+    this.onSelected,
+  });
 
   final CashSession session;
+
+  /// Con [onSelected] el cierre se puede marcar para el informe.
+  final bool? selected;
+  final ValueChanged<bool>? onSelected;
 
   @override
   Widget build(BuildContext context) {
@@ -1185,6 +1340,21 @@ class _ClosedSessionTile extends StatelessWidget {
         children: [
           Row(
             children: [
+              if (onSelected != null)
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: SizedBox(
+                    width: 24,
+                    height: 24,
+                    child: Checkbox(
+                      key: Key('select-${s.id}'),
+                      value: selected ?? false,
+                      onChanged: (on) => onSelected!(on ?? false),
+                      visualDensity: VisualDensity.compact,
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                  ),
+                ),
               Expanded(
                 child: Text(
                   AppFormatters.mediumDate(s.closedAt ?? s.openedAt),

@@ -1,4 +1,9 @@
+import 'dart:typed_data';
+
 import '../entities/cash_session.dart';
+
+/// PDF del informe de cierres ya descargado.
+typedef CashReportFile = ({String name, Uint8List bytes});
 
 /// Datos de un proveedor nuevo (sin `id`) o editado.
 typedef SupplierDraft = ({
@@ -48,4 +53,7 @@ abstract interface class CashRepository {
     required int page,
     required int pageSize,
   });
+
+  /// Informe en PDF: con un cierre, todo lo del turno; con varios, el resumen.
+  Future<CashReportFile> downloadReport(List<String> sessionIds);
 }

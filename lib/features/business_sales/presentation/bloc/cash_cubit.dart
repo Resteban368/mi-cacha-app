@@ -36,6 +36,7 @@ class CashCubit extends Cubit<CashState> {
     required CloseCash closeCash,
     CutCash? cutCash,
     required GetCashHistory getHistory,
+    DownloadCashReport? downloadReport,
     AddCashExpense? addExpense,
     VoidCashExpense? voidExpense,
     GetSuppliers? getSuppliers,
@@ -47,6 +48,7 @@ class CashCubit extends Cubit<CashState> {
        _close = closeCash,
        _cut = cutCash,
        _history = getHistory,
+       _downloadReport = downloadReport,
        _addExpense = addExpense,
        _voidExpense = voidExpense,
        _getSuppliers = getSuppliers,
@@ -60,6 +62,7 @@ class CashCubit extends Cubit<CashState> {
   final CloseCash _close;
   final CutCash? _cut;
   final GetCashHistory _history;
+  final DownloadCashReport? _downloadReport;
   final AddCashExpense? _addExpense;
   final VoidCashExpense? _voidExpense;
   final GetSuppliers? _getSuppliers;
@@ -168,6 +171,19 @@ class CashCubit extends Cubit<CashState> {
 
   Future<({List<CashSession> items, int total})> history(int page) =>
       _history((page: page, pageSize: historyPageSize));
+
+  /// PDF de uno o varios cierres del historial. Devuelve el archivo o el error.
+  Future<({CashReportFile? file, String? error})> report(
+    List<String> sessionIds,
+  ) async {
+    final download = _downloadReport;
+    if (download == null) {
+      return (file: null, error: 'El informe no está disponible.');
+    }
+    CashReportFile? file;
+    final error = await _message(() async => file = await download(sessionIds));
+    return (file: file, error: error);
+  }
 
   Future<String?> _guard(Future<CashSession> Function() request) =>
       _message(request);
