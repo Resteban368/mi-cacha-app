@@ -132,6 +132,7 @@ class _PanelHeader extends StatelessWidget {
     return showCashHistoryDialog(
       context,
       title: name == null ? 'Cierres de las cajas' : 'Cierres de $name',
+      onReport: (ids) async => shareCashReport(await cubit.report(ids)),
       loadPage: (page) async {
         final result = await cubit.history(page, registerId: id);
         return (

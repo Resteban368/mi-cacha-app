@@ -1022,28 +1022,31 @@ Future<void> showCashHistory(BuildContext context) {
         hasMore: page * CashCubit.historyPageSize < result.total,
       );
     },
-    onReport: (ids) async {
-      final result = await cubit.report(ids);
-      final file = result.file;
-      if (file == null) {
-        return result.error ?? 'No se pudo generar el informe.';
-      }
-      await SharePlus.instance.share(
-        ShareParams(
-          files: [
-            XFile.fromData(
-              file.bytes,
-              mimeType: 'application/pdf',
-              name: file.name,
-            ),
-          ],
-          fileNameOverrides: [file.name],
-          title: file.name,
-        ),
-      );
-      return null;
-    },
+    onReport: (ids) async => shareCashReport(await cubit.report(ids)),
   );
+}
+
+/// Entrega el PDF del informe con el menú de compartir; devuelve el mensaje de
+/// error si no se pudo generar, o `null` si salió bien.
+Future<String?> shareCashReport(
+  ({CashReportFile? file, String? error}) result,
+) async {
+  final file = result.file;
+  if (file == null) return result.error ?? 'No se pudo generar el informe.';
+  await SharePlus.instance.share(
+    ShareParams(
+      files: [
+        XFile.fromData(
+          file.bytes,
+          mimeType: 'application/pdf',
+          name: file.name,
+        ),
+      ],
+      fileNameOverrides: [file.name],
+      title: file.name,
+    ),
+  );
+  return null;
 }
 
 /// Una página del historial: los cierres y si hay más.

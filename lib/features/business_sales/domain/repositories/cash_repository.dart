@@ -55,5 +55,10 @@ abstract interface class CashRepository {
   });
 
   /// Informe en PDF: con un cierre, todo lo del turno; con varios, el resumen.
-  Future<CashReportFile> downloadReport(List<String> sessionIds);
+  /// [shifts]: los ids son turnos de cajero (cajas múltiples), no cierres de
+  /// la caja clásica.
+  Future<CashReportFile> downloadReport(
+    List<String> ids, {
+    bool shifts = false,
+  });
 }

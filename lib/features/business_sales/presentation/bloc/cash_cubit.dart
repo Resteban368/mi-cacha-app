@@ -181,7 +181,9 @@ class CashCubit extends Cubit<CashState> {
       return (file: null, error: 'El informe no está disponible.');
     }
     CashReportFile? file;
-    final error = await _message(() async => file = await download(sessionIds));
+    final error = await _message(
+      () async => file = await download((ids: sessionIds, shifts: false)),
+    );
     return (file: file, error: error);
   }
 

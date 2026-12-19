@@ -466,6 +466,7 @@ void _initBusinessSales() {
         openShift: sl(),
         closeShift: sl(),
         getHistory: sl(),
+        downloadReport: sl(),
         addExpense: sl(),
         voidExpense: sl(),
         addMovement: sl(),

@@ -213,11 +213,14 @@ class CashApiDataSource implements CashRepository {
   }
 
   @override
-  Future<CashReportFile> downloadReport(List<String> sessionIds) async {
+  Future<CashReportFile> downloadReport(
+    List<String> ids, {
+    bool shifts = false,
+  }) async {
     final response = await apiCall(
       () => _dio.get<List<int>>(
         '$_path/report',
-        queryParameters: {'ids': sessionIds.join(',')},
+        queryParameters: {'ids': ids.join(','), if (shifts) 'source': 'shifts'},
         options: Options(responseType: ResponseType.bytes),
       ),
     );

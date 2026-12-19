@@ -105,6 +105,7 @@ class CashRegistersCubit extends Cubit<CashRegistersState> {
     required OpenCashShift openShift,
     required CloseCashShift closeShift,
     required GetCashRegisterHistory getHistory,
+    DownloadCashReport? downloadReport,
     required AddShiftExpense addExpense,
     required VoidShiftExpense voidExpense,
     required AddShiftMovement addMovement,
@@ -121,6 +122,7 @@ class CashRegistersCubit extends Cubit<CashRegistersState> {
        _openShift = openShift,
        _closeShift = closeShift,
        _history = getHistory,
+       _downloadReport = downloadReport,
        _addExpense = addExpense,
        _voidExpense = voidExpense,
        _addMovement = addMovement,
@@ -139,6 +141,7 @@ class CashRegistersCubit extends Cubit<CashRegistersState> {
   final OpenCashShift _openShift;
   final CloseCashShift _closeShift;
   final GetCashRegisterHistory _history;
+  final DownloadCashReport? _downloadReport;
   final AddShiftExpense _addExpense;
   final VoidShiftExpense _voidExpense;
   final AddShiftMovement _addMovement;
@@ -152,6 +155,21 @@ class CashRegistersCubit extends Cubit<CashRegistersState> {
   final SaveSupplier? _saveSupplier;
 
   static const historyPageSize = 20;
+
+  /// PDF de uno o varios turnos del historial. Devuelve el archivo o el error.
+  Future<({CashReportFile? file, String? error})> report(
+    List<String> shiftIds,
+  ) async {
+    final download = _downloadReport;
+    if (download == null) {
+      return (file: null, error: 'El informe no está disponible.');
+    }
+    CashReportFile? file;
+    final error = await actionError(
+      () async => file = await download((ids: shiftIds, shifts: true)),
+    );
+    return (file: file, error: error);
+  }
 
   /// Lista de cajas y el turno en vivo de cada una activa.
   Future<void> load() async {

@@ -200,12 +200,14 @@ class GetCashHistory
   ) => _repository.history(page: params.page, pageSize: params.pageSize);
 }
 
-class DownloadCashReport implements UseCase<CashReportFile, List<String>> {
+typedef CashReportParams = ({List<String> ids, bool shifts});
+
+class DownloadCashReport implements UseCase<CashReportFile, CashReportParams> {
   const DownloadCashReport(this._repository);
 
   final CashRepository _repository;
 
   @override
-  Future<CashReportFile> call(List<String> sessionIds) =>
-      _repository.downloadReport(sessionIds);
+  Future<CashReportFile> call(CashReportParams params) =>
+      _repository.downloadReport(params.ids, shifts: params.shifts);
 }
