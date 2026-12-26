@@ -12,8 +12,10 @@ import '../../../business_notifications/presentation/bloc/business_notifications
 import '../../../business_notifications/presentation/widgets/notifications_setting_row.dart';
 import '../../../business_profile/domain/entities/business.dart';
 import '../../domain/entities/business_account.dart';
+import '../bloc/billing_history_cubit.dart';
 import '../bloc/business_account_bloc.dart';
 import '../bloc/change_password_cubit.dart';
+import 'billing_history_page.dart';
 import '../widgets/sales_module_card.dart';
 import '../widgets/account_profile_card.dart';
 import '../widgets/account_settings_card.dart';
@@ -31,7 +33,11 @@ class BusinessAccountPage extends StatelessWidget {
     required this.onSignOut,
     this.createNotificationsCubit,
     this.createChangePasswordCubit,
+    this.createBillingHistoryCubit,
   });
+
+  /// Cubit del historial de facturación; sin él queda "próximamente".
+  final BillingHistoryCubit Function()? createBillingHistoryCubit;
 
   /// Cubit del cambio de contraseña; sin él la opción queda "próximamente".
   final ChangePasswordCubit Function()? createChangePasswordCubit;
@@ -78,6 +84,7 @@ class BusinessAccountPage extends StatelessWidget {
                   onSignOut: onSignOut,
                   createNotificationsCubit: createNotificationsCubit,
                   createChangePasswordCubit: createChangePasswordCubit,
+                  createBillingHistoryCubit: createBillingHistoryCubit,
                   account: state.account!,
                   venue: state.venue,
                   version: state.version,
@@ -96,6 +103,7 @@ class _AccountContent extends StatelessWidget {
     required this.onSignOut,
     this.createNotificationsCubit,
     this.createChangePasswordCubit,
+    this.createBillingHistoryCubit,
     required this.account,
     required this.venue,
     required this.version,
@@ -108,6 +116,7 @@ class _AccountContent extends StatelessWidget {
   final Future<void> Function() onSignOut;
   final BusinessNotificationsCubit Function()? createNotificationsCubit;
   final ChangePasswordCubit Function()? createChangePasswordCubit;
+  final BillingHistoryCubit Function()? createBillingHistoryCubit;
   final BusinessAccount account;
   final Business? venue;
   final String? version;
@@ -153,8 +162,17 @@ class _AccountContent extends StatelessWidget {
               plan.courtLimit,
               businessName: venue?.name,
             ),
-            onBillingHistory: () =>
-                _comingSoon(context, 'Historial de facturación'),
+            onBillingHistory: switch (createBillingHistoryCubit) {
+              final create? => () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => BlocProvider(
+                    create: (_) => create()..load(),
+                    child: const BillingHistoryPage(),
+                  ),
+                ),
+              ),
+              null => () => _comingSoon(context, 'Historial de facturación'),
+            },
           );
     // Módulo de Ventas e inventario, debajo del plan: su detalle si está
     // activo o el botón para pedirlo si no.

@@ -14,6 +14,7 @@ import '../../features/business_notifications/domain/repositories/push_repositor
 import '../../features/business_notifications/presentation/bloc/business_notifications_cubit.dart';
 import '../../features/business_notifications/presentation/bloc/notifications_inbox_cubit.dart';
 import '../../features/business_notifications/presentation/widgets/notifications_inbox_host.dart';
+import '../../features/business_account/presentation/bloc/billing_history_cubit.dart';
 import '../../features/business_account/presentation/bloc/business_account_bloc.dart';
 import '../../features/business_account/presentation/bloc/change_password_cubit.dart';
 import '../../features/business_account/presentation/pages/business_account_page.dart';
@@ -622,6 +623,7 @@ GoRouter _buildRouter(
                 createNotificationsCubit: () =>
                     sl<BusinessNotificationsCubit>(),
                 createChangePasswordCubit: () => sl<ChangePasswordCubit>(),
+                createBillingHistoryCubit: () => sl<BillingHistoryCubit>(),
               ),
             ),
           ),

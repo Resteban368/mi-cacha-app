@@ -21,6 +21,9 @@ import '../appearance/appearance_storage.dart';
 import '../catalogs/domain/usecases/geography_usecases.dart';
 import '../catalogs/domain/usecases/get_catalogs.dart';
 import '../../features/business_account/presentation/state/subscription_notice_holder.dart';
+import '../../features/business_account/data/datasources/billing_history_api_data_source.dart';
+import '../../features/business_account/domain/repositories/billing_history_repository.dart';
+import '../../features/business_account/presentation/bloc/billing_history_cubit.dart';
 import '../../features/business_account/data/datasources/business_account_api_data_source.dart';
 import '../../features/business_account/data/datasources/business_account_data_source.dart';
 import '../../features/business_account/data/repositories/business_account_repository_impl.dart';
@@ -644,7 +647,11 @@ void _initBusinessAccount() {
         getAppVersion: sl(),
       ),
     )
-    ..registerFactory(() => ChangePasswordCubit(changePassword: sl()));
+    ..registerFactory(() => ChangePasswordCubit(changePassword: sl()))
+    ..registerLazySingleton<BillingHistoryRepository>(
+      () => BillingHistoryApiDataSource(sl()),
+    )
+    ..registerFactory(() => BillingHistoryCubit(sl()));
 }
 
 void _initBusinessCourts() {
